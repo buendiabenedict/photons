@@ -40,16 +40,29 @@ class CameraModel: NSObject, ObservableObject {
 
         guard let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back) else { return }
 
-        // Use the highest resolution format available
-        let formats = device.formats
+        // Prefer a 9:16 (16:9) format for true full-frame capture
         var bestFormat: AVCaptureDevice.Format?
         var bestPixels: Int64 = 0
         for format in formats {
             let dims = CMVideoFormatDescriptionGetDimensions(format.formatDescription)
+            let aspect = Double(dims.width) / Double(dims.height)
+            let isNineSixteen = abs(aspect - (9.0 / 16.0)) < 0.01 || abs(aspect - (16.0 / 9.0)) < 0.01
+            guard isNineSixteen else { continue }
             let pixels = Int64(dims.width) * Int64(dims.height)
             if pixels > bestPixels {
                 bestPixels = pixels
                 bestFormat = format
+            }
+        }
+        // Fallback to highest resolution if no 9:16 format found
+        if bestFormat == nil {
+            for format in formats {
+                let dims = CMVideoFormatDescriptionGetDimensions(format.formatDescription)
+                let pixels = Int64(dims.width) * Int64(dims.height)
+                if pixels > bestPixels {
+                    bestPixels = pixels
+                    bestFormat = format
+                }
             }
         }
         if let bestFormat = bestFormat {
@@ -86,28 +99,12 @@ class CameraModel: NSObject, ObservableObject {
         let settings = AVCapturePhotoSettings()
         photoDelegate = PhotoCaptureDelegate { [weak self] image in
             guard let image = image else { return }
-            let cropped = self?.cropToAspect(image, aspect: 9.0 / 16.0) ?? image
             DispatchQueue.main.async {
-                self?.capturedImage = cropped
+                self?.capturedImage = image
             }
-            self?.saveToLibrary(cropped)
+            self?.saveToLibrary(image)
         }
         output.capturePhoto(with: settings, delegate: photoDelegate!)
-    }
-
-    private func cropToAspect(_ image: UIImage, aspect: CGFloat) -> UIImage {
-        let size = image.size
-        let imageAspect = size.width / size.height
-        var cropRect: CGRect = .zero
-        if imageAspect > aspect {
-            let newWidth = size.height * aspect
-            cropRect = CGRect(x: (size.width - newWidth) / 2, y: 0, width: newWidth, height: size.height)
-        } else {
-            let newHeight = size.width / aspect
-            cropRect = CGRect(x: 0, y: (size.height - newHeight) / 2, width: size.width, height: newHeight)
-        }
-        guard let cgImage = image.cgImage?.cropping(to: cropRect) else { return image }
-        return UIImage(cgImage: cgImage, scale: image.scale, orientation: image.imageOrientation)
     }
 
     private func saveToLibrary(_ image: UIImage) {
