@@ -10,15 +10,15 @@ struct ContentView: View {
             Color.black.ignoresSafeArea()
 
             VStack(spacing: 24) {
-                CameraPreview(camera: camera)
-                    .aspectRatio(9/16, contentMode: .fit)
-                    .frame(maxWidth: 300)
-                    .clipShape(RoundedRectangle(cornerRadius: 20))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 20)
-                            .stroke(Color.white.opacity(0.4), lineWidth: 2)
-                    )
-                    .padding(.top, 40)
+                ZStack {
+                    RoundedRectangle(cornerRadius: 20)
+                        .stroke(Color.white.opacity(0.4), lineWidth: 2)
+                    CameraPreview(camera: camera)
+                        .clipShape(RoundedRectangle(cornerRadius: 20))
+                }
+                .aspectRatio(9/16, contentMode: .fit)
+                .frame(maxWidth: 300)
+                .padding(.top, 40)
 
                 Spacer()
 
