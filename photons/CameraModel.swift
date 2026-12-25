@@ -103,9 +103,14 @@ class CameraModel: NSObject, ObservableObject {
 
     func focus(at point: CGPoint, in viewSize: CGSize) {
         guard let device = (session.inputs.first as? AVCaptureDeviceInput)?.device else { return }
-        let x = point.y / viewSize.height
-        let y = 1.0 - (point.x / viewSize.width)
-        let focusPoint = CGPoint(x: x, y: y)
+        let focusPoint: CGPoint
+        if let preview = preview {
+            focusPoint = preview.captureDevicePointConverted(fromLayerPoint: point)
+        } else {
+            let x = max(0, min(1, point.y / viewSize.height))
+            let y = max(0, min(1, 1.0 - (point.x / viewSize.width)))
+            focusPoint = CGPoint(x: x, y: y)
+        }
         do {
             try device.lockForConfiguration()
             if device.isFocusPointOfInterestSupported {

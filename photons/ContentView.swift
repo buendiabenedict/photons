@@ -3,29 +3,42 @@ import SwiftUI
 struct ContentView: View {
     @StateObject private var camera = CameraModel()
     @State private var flashOpacity: Double = 0
+    @State private var focusPoint: CGPoint? = nil
 
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
 
-            VStack(spacing: 24) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 20)
-                        .stroke(Color.white.opacity(0.4), lineWidth: 2)
-                    CameraPreview(camera: camera) { point, size in
-                        camera.focus(at: point, in: size)
-                    }
-                    .clipShape(RoundedRectangle(cornerRadius: 20))
-                    Color.white
-                        .opacity(flashOpacity)
-                        .clipShape(RoundedRectangle(cornerRadius: 20))
+            CameraPreview(camera: camera) { point, size in
+                camera.focus(at: point, in: size)
+                withAnimation(.easeOut(duration: 0.3)) {
+                    focusPoint = point
                 }
-                .aspectRatio(9/16, contentMode: .fit)
-                .frame(maxWidth: 400)
-                .padding(.top, 40)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+                    withAnimation { focusPoint = nil }
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 20))
+            .overlay(
+                RoundedRectangle(cornerRadius: 20)
+                    .stroke(Color.white.opacity(0.4), lineWidth: 2)
+            )
+            .ignoresSafeArea()
 
+            if let point = focusPoint {
+                Circle()
+                    .stroke(Color.yellow, lineWidth: 2)
+                    .frame(width: 60, height: 60)
+                    .position(point)
+                    .transition(.opacity)
+            }
+
+            Color.white
+                .opacity(flashOpacity)
+                .ignoresSafeArea()
+
+            VStack {
                 Spacer()
-
                 Button(action: {
                     withAnimation(.easeIn(duration: 0.1)) { flashOpacity = 0.8 }
                     camera.capturePhoto()
@@ -42,7 +55,6 @@ struct ContentView: View {
                             .frame(width: 60, height: 60)
                     }
                 }
-                .padding(.top, 15)
                 .padding(.bottom, 40)
             }
         }
