@@ -86,12 +86,28 @@ class CameraModel: NSObject, ObservableObject {
         let settings = AVCapturePhotoSettings()
         photoDelegate = PhotoCaptureDelegate { [weak self] image in
             guard let image = image else { return }
+            let cropped = self?.cropToAspect(image, aspect: 9.0 / 16.0) ?? image
             DispatchQueue.main.async {
-                self?.capturedImage = image
+                self?.capturedImage = cropped
             }
-            self?.saveToLibrary(image)
+            self?.saveToLibrary(cropped)
         }
         output.capturePhoto(with: settings, delegate: photoDelegate!)
+    }
+
+    private func cropToAspect(_ image: UIImage, aspect: CGFloat) -> UIImage {
+        let size = image.size
+        let imageAspect = size.width / size.height
+        var cropRect: CGRect = .zero
+        if imageAspect > aspect {
+            let newWidth = size.height * aspect
+            cropRect = CGRect(x: (size.width - newWidth) / 2, y: 0, width: newWidth, height: size.height)
+        } else {
+            let newHeight = size.width / aspect
+            cropRect = CGRect(x: 0, y: (size.height - newHeight) / 2, width: size.width, height: newHeight)
+        }
+        guard let cgImage = image.cgImage?.cropping(to: cropRect) else { return image }
+        return UIImage(cgImage: cgImage, scale: image.scale, orientation: image.imageOrientation)
     }
 
     private func saveToLibrary(_ image: UIImage) {
