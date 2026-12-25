@@ -7,11 +7,21 @@ struct ContentView: View {
 
     var body: some View {
         ZStack {
-            CameraPreview(camera: camera)
-                .ignoresSafeArea()
+            Color.black.ignoresSafeArea()
 
-            VStack {
+            VStack(spacing: 24) {
+                CameraPreview(camera: camera)
+                    .aspectRatio(9/16, contentMode: .fit)
+                    .frame(maxWidth: 260)
+                    .clipShape(RoundedRectangle(cornerRadius: 24))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 24)
+                            .stroke(Color.white.opacity(0.3), lineWidth: 1)
+                    )
+                    .padding(.top, 40)
+
                 Spacer()
+
                 HStack(spacing: 40) {
                     Button(action: { showGallery = true }) {
                         Image(systemName: "photo.on.rectangle")
