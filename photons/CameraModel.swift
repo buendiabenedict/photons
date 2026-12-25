@@ -74,18 +74,20 @@ class CameraModel: NSObject, ObservableObject {
     }
 
     private func cropToAspect(_ image: UIImage, aspect: CGFloat) -> UIImage {
-        let size = image.size
-        let imageAspect = size.width / size.height
+        guard let cgImage = image.cgImage else { return image }
+        let width = CGFloat(cgImage.width)
+        let height = CGFloat(cgImage.height)
+        let imageAspect = width / height
         var cropRect: CGRect = .zero
         if imageAspect > aspect {
-            let newWidth = size.height * aspect
-            cropRect = CGRect(x: (size.width - newWidth) / 2, y: 0, width: newWidth, height: size.height)
+            let newWidth = height * aspect
+            cropRect = CGRect(x: (width - newWidth) / 2, y: 0, width: newWidth, height: height)
         } else {
-            let newHeight = size.width / aspect
-            cropRect = CGRect(x: 0, y: (size.height - newHeight) / 2, width: size.width, height: newHeight)
+            let newHeight = width / aspect
+            cropRect = CGRect(x: 0, y: (height - newHeight) / 2, width: width, height: newHeight)
         }
-        guard let cgImage = image.cgImage?.cropping(to: cropRect) else { return image }
-        return UIImage(cgImage: cgImage, scale: image.scale, orientation: image.imageOrientation)
+        guard let cropped = cgImage.cropping(to: cropRect) else { return image }
+        return UIImage(cgImage: cropped, scale: image.scale, orientation: image.imageOrientation)
     }
 
     private func saveToLibrary(_ image: UIImage) {
