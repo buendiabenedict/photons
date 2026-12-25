@@ -21,7 +21,7 @@ struct ContentView: View {
                         .clipShape(RoundedRectangle(cornerRadius: 20))
                 }
                 .aspectRatio(9/16, contentMode: .fit)
-                .frame(maxWidth: 360)
+                .frame(maxWidth: 400)
                 .padding(.top, 40)
 
                 Spacer()
