@@ -12,11 +12,11 @@ struct ContentView: View {
             VStack(spacing: 24) {
                 CameraPreview(camera: camera)
                     .aspectRatio(9/16, contentMode: .fit)
-                    .frame(maxWidth: 260)
-                    .clipShape(RoundedRectangle(cornerRadius: 24))
+                    .frame(maxWidth: 300)
+                    .clipShape(RoundedRectangle(cornerRadius: 20))
                     .overlay(
-                        RoundedRectangle(cornerRadius: 24)
-                            .stroke(Color.white.opacity(0.3), lineWidth: 1)
+                        RoundedRectangle(cornerRadius: 20)
+                            .stroke(Color.white.opacity(0.4), lineWidth: 2)
                     )
                     .padding(.top, 40)
 
