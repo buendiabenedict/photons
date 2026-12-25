@@ -4,44 +4,46 @@ struct ContentView: View {
     @StateObject private var camera = CameraModel()
     @State private var flashOpacity: Double = 0
     @State private var focusPoint: CGPoint? = nil
+    @State private var focusDismissWorkItem: DispatchWorkItem?
+
+    private let reticleRadius: CGFloat = 30
 
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
 
-            VStack(spacing: 16) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 20)
-                        .stroke(Color.white.opacity(0.4), lineWidth: 2)
+            VStack(spacing: 12) {
+                Text("Photons")
+                    .font(.title3.weight(.bold))
+                    .foregroundColor(.white)
+                    .padding(.top, 8)
 
+                ZStack {
                     CameraPreview(camera: camera) { point, size in
                         camera.focus(at: point, in: size)
-                        withAnimation(.easeOut(duration: 0.25)) {
-                            focusPoint = point
-                        }
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
-                            withAnimation { focusPoint = nil }
-                        }
+                        showFocusReticle(at: point, in: size)
                     }
-                    .clipShape(RoundedRectangle(cornerRadius: 20))
 
                     if let point = focusPoint {
                         Circle()
                             .stroke(Color.yellow, lineWidth: 2)
-                            .frame(width: 60, height: 60)
+                            .frame(width: reticleRadius * 2, height: reticleRadius * 2)
                             .position(point)
-                            .transition(.opacity)
+                            .allowsHitTesting(false)
                     }
 
                     Color.white
                         .opacity(flashOpacity)
-                        .clipShape(RoundedRectangle(cornerRadius: 20))
                         .allowsHitTesting(false)
                 }
+                .clipShape(RoundedRectangle(cornerRadius: 20))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 20)
+                        .stroke(Color.white.opacity(0.4), lineWidth: 2)
+                )
                 .aspectRatio(9 / 16, contentMode: .fit)
                 .frame(maxWidth: 410)
                 .padding(.horizontal, 4)
-                .padding(.top, 16)
 
                 Spacer(minLength: 8)
 
@@ -65,6 +67,27 @@ struct ContentView: View {
             }
         }
         .onAppear { camera.start() }
-        .onDisappear { camera.stop() }
+        .onDisappear {
+            focusDismissWorkItem?.cancel()
+            camera.stop()
+        }
+    }
+
+    private func showFocusReticle(at point: CGPoint, in size: CGSize) {
+        let clampedX = min(max(point.x, reticleRadius), max(reticleRadius, size.width - reticleRadius))
+        let clampedY = min(max(point.y, reticleRadius), max(reticleRadius, size.height - reticleRadius))
+
+        focusDismissWorkItem?.cancel()
+        withAnimation(.easeOut(duration: 0.15)) {
+            focusPoint = CGPoint(x: clampedX, y: clampedY)
+        }
+
+        let workItem = DispatchWorkItem {
+            withAnimation(.easeOut(duration: 0.2)) {
+                focusPoint = nil
+            }
+        }
+        focusDismissWorkItem = workItem
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45, execute: workItem)
     }
 }
