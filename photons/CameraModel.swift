@@ -45,7 +45,7 @@ class CameraModel: NSObject, ObservableObject {
         var bestFormat: AVCaptureDevice.Format?
         var bestPixels: Int64 = 0
         for format in formats {
-            let dims = format.videoDimensions
+            let dims = CMVideoFormatDescriptionGetDimensions(format.formatDescription)
             let pixels = Int64(dims.width) * Int64(dims.height)
             if pixels > bestPixels {
                 bestPixels = pixels
