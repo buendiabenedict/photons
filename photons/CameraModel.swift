@@ -7,7 +7,6 @@ class CameraModel: NSObject, ObservableObject {
     @Published var preview: AVCaptureVideoPreviewLayer?
     @Published var capturedImage: UIImage?
 
-    private var currentDevice: AVCaptureDevice?
     private var photoDelegate: PhotoCaptureDelegate?
 
     func start() {
@@ -33,7 +32,6 @@ class CameraModel: NSObject, ObservableObject {
         session.sessionPreset = .photo
 
         guard let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back) else { return }
-        currentDevice = device
 
         do {
             let input = try AVCaptureDeviceInput(device: device)
@@ -44,7 +42,6 @@ class CameraModel: NSObject, ObservableObject {
 
         if session.canAddOutput(output) { session.addOutput(output) }
 
-        // 9:16 aspect ratio crop
         if let connection = output.connection(with: .video) {
             connection.videoOrientation = .portrait
         }
@@ -54,25 +51,6 @@ class CameraModel: NSObject, ObservableObject {
         DispatchQueue.global(qos: .userInitiated).async {
             self.session.startRunning()
         }
-    }
-
-    func switchCamera() {
-        guard let current = currentDevice else { return }
-        let newPosition: AVCaptureDevice.Position = (current.position == .back) ? .front : .back
-        guard let newDevice = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: newPosition) else { return }
-
-        session.beginConfiguration()
-        if let input = session.inputs.first as? AVCaptureDeviceInput {
-            session.removeInput(input)
-        }
-        do {
-            let newInput = try AVCaptureDeviceInput(device: newDevice)
-            if session.canAddInput(newInput) { session.addInput(newInput) }
-            currentDevice = newDevice
-        } catch {
-            print("Switch error: \(error)")
-        }
-        session.commitConfiguration()
     }
 
     func capturePhoto() {

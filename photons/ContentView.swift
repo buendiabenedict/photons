@@ -31,14 +31,6 @@ struct ContentView: View {
                                 .frame(width: 60, height: 60)
                         }
                     }
-                    Button(action: { camera.switchCamera() }) {
-                        Image(systemName: "arrow.triangle.2.circlepath.camera")
-                            .font(.system(size: 28))
-                            .foregroundColor(.white)
-                            .padding()
-                            .background(.ultraThinMaterial)
-                            .clipShape(Circle())
-                    }
                 }
                 .padding(.bottom, 40)
             }
