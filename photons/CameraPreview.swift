@@ -8,7 +8,9 @@ struct CameraPreview: UIViewRepresentable {
         let view = UIView(frame: .zero)
         let previewLayer = AVCaptureVideoPreviewLayer(session: camera.session)
         previewLayer.videoGravity = .resizeAspectFill
-        previewLayer.connection?.videoOrientation = .portrait
+        if let connection = previewLayer.connection {
+            connection.videoOrientation = .portrait
+        }
         view.layer.addSublayer(previewLayer)
         camera.preview = previewLayer
         return view
