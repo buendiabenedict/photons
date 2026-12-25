@@ -101,7 +101,26 @@ class CameraModel: NSObject, ObservableObject {
         return result ?? image
     }
 
-    private func saveToLibrary(_ image: UIImage) {
+    func focus(at point: CGPoint, in viewSize: CGSize) {
+        guard let device = (session.inputs.first as? AVCaptureDeviceInput)?.device else { return }
+        let x = point.y / viewSize.height
+        let y = 1.0 - (point.x / viewSize.width)
+        let focusPoint = CGPoint(x: x, y: y)
+        do {
+            try device.lockForConfiguration()
+            if device.isFocusPointOfInterestSupported {
+                device.focusPointOfInterest = focusPoint
+                device.focusMode = .autoFocus
+            }
+            if device.isExposurePointOfInterestSupported {
+                device.exposurePointOfInterest = focusPoint
+                device.exposureMode = .autoExpose
+            }
+            device.unlockForConfiguration()
+        } catch {
+            print("Focus error: \(error)")
+        }
+    }
         PHPhotoLibrary.requestAuthorization { status in
             guard status == .authorized || status == .limited else { return }
             PHPhotoLibrary.shared().performChanges({
