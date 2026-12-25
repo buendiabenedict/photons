@@ -74,7 +74,9 @@ class CameraModel: NSObject, ObservableObject {
     }
 
     private func cropToAspect(_ image: UIImage, aspect: CGFloat) -> UIImage {
-        guard let cgImage = image.cgImage else { return image }
+        // Normalize orientation to upright
+        let normalized = normalizeOrientation(image)
+        guard let cgImage = normalized.cgImage else { return image }
         let width = CGFloat(cgImage.width)
         let height = CGFloat(cgImage.height)
         let imageAspect = width / height
@@ -87,7 +89,16 @@ class CameraModel: NSObject, ObservableObject {
             cropRect = CGRect(x: 0, y: (height - newHeight) / 2, width: width, height: newHeight)
         }
         guard let cropped = cgImage.cropping(to: cropRect) else { return image }
-        return UIImage(cgImage: cropped, scale: image.scale, orientation: image.imageOrientation)
+        return UIImage(cgImage: cropped, scale: normalized.scale, orientation: .up)
+    }
+
+    private func normalizeOrientation(_ image: UIImage) -> UIImage {
+        if image.imageOrientation == .up { return image }
+        UIGraphicsBeginImageContextWithOptions(image.size, false, image.scale)
+        image.draw(in: CGRect(origin: .zero, size: image.size))
+        let result = UIGraphicsGetImageFromCurrentImageContext()
+        UIGraphicsEndImageContext()
+        return result ?? image
     }
 
     private func saveToLibrary(_ image: UIImage) {
