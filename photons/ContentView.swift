@@ -6,18 +6,13 @@ struct ContentView: View {
     @State private var focusPoint: CGPoint? = nil
     @State private var focusDismissWorkItem: DispatchWorkItem?
 
-    private let reticleRadius: CGFloat = 30
+    private let reticleRadius: CGFloat = 22
 
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
 
-            VStack(spacing: 12) {
-                Text("Photons")
-                    .font(.title3.weight(.bold))
-                    .foregroundColor(.white)
-                    .padding(.top, 8)
-
+            VStack(spacing: 16) {
                 ZStack {
                     CameraPreview(camera: camera) { point, size in
                         camera.focus(at: point, in: size)
@@ -25,7 +20,7 @@ struct ContentView: View {
                     }
 
                     if let point = focusPoint {
-                        Circle()
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
                             .stroke(Color.yellow, lineWidth: 2)
                             .frame(width: reticleRadius * 2, height: reticleRadius * 2)
                             .position(point)
@@ -44,6 +39,7 @@ struct ContentView: View {
                 .aspectRatio(9 / 16, contentMode: .fit)
                 .frame(maxWidth: 410)
                 .padding(.horizontal, 4)
+                .padding(.top, 16)
 
                 Spacer(minLength: 8)
 
