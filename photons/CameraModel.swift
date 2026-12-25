@@ -18,7 +18,6 @@ class CameraModel: NSObject, ObservableObject {
     }
 
     func stop() {
-        NotificationCenter.default.removeObserver(self, name: .AVCaptureDeviceSubjectAreaDidChange, object: nil)
         session.stopRunning()
     }
 
@@ -55,16 +54,6 @@ class CameraModel: NSObject, ObservableObject {
         }
 
         session.commitConfiguration()
-
-        if let device = (session.inputs.first as? AVCaptureDeviceInput)?.device {
-            device.isSubjectAreaChangeMonitoringEnabled = true
-            NotificationCenter.default.addObserver(
-                self,
-                selector: #selector(subjectAreaDidChange(_:)),
-                name: .AVCaptureDeviceSubjectAreaDidChange,
-                object: device
-            )
-        }
 
         DispatchQueue.global(qos: .userInitiated).async {
             self.session.startRunning()
@@ -110,22 +99,6 @@ class CameraModel: NSObject, ObservableObject {
         let result = UIGraphicsGetImageFromCurrentImageContext()
         UIGraphicsEndImageContext()
         return result ?? image
-    }
-
-    @objc private func subjectAreaDidChange(_ notification: Notification) {
-        guard let device = (session.inputs.first as? AVCaptureDeviceInput)?.device else { return }
-        do {
-            try device.lockForConfiguration()
-            if device.isFocusModeSupported(.continuousAutoFocus) {
-                device.focusMode = .continuousAutoFocus
-            }
-            if device.isExposureModeSupported(.continuousAutoExposure) {
-                device.exposureMode = .continuousAutoExposure
-            }
-            device.unlockForConfiguration()
-        } catch {
-            print("Subject area reset error: \(error)")
-        }
     }
 
     func focus(at point: CGPoint, in viewSize: CGSize) {
