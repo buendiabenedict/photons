@@ -49,6 +49,15 @@ class CameraModel: NSObject, ObservableObject {
 
         if session.canAddOutput(output) { session.addOutput(output) }
 
+        guard let device = (session.inputs.first as? AVCaptureDeviceInput)?.device else { return }
+        device.isSubjectAreaChangeMonitoringEnabled = true
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(subjectAreaDidChange),
+            name: .AVCaptureDeviceSubjectAreaDidChange,
+            object: device
+        )
+
         if let connection = output.connection(with: .video) {
             connection.videoOrientation = .portrait
         }
@@ -99,6 +108,22 @@ class CameraModel: NSObject, ObservableObject {
         let result = UIGraphicsGetImageFromCurrentImageContext()
         UIGraphicsEndImageContext()
         return result ?? image
+    }
+
+    @objc private func subjectAreaDidChange() {
+        guard let device = (session.inputs.first as? AVCaptureDeviceInput)?.device else { return }
+        do {
+            try device.lockForConfiguration()
+            if device.isFocusModeSupported(.continuousAutoFocus) {
+                device.focusMode = .continuousAutoFocus
+            }
+            if device.isExposureModeSupported(.continuousAutoExposure) {
+                device.exposureMode = .continuousAutoExposure
+            }
+            device.unlockForConfiguration()
+        } catch {
+            print("Subject area reset error: \(error)")
+        }
     }
 
     func focus(at point: CGPoint, in viewSize: CGSize) {
