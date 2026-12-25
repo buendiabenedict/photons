@@ -9,36 +9,42 @@ struct ContentView: View {
         ZStack {
             Color.black.ignoresSafeArea()
 
-            CameraPreview(camera: camera) { point, size in
-                camera.focus(at: point, in: size)
-                withAnimation(.easeOut(duration: 0.3)) {
-                    focusPoint = point
+            VStack(spacing: 16) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 20)
+                        .stroke(Color.white.opacity(0.4), lineWidth: 2)
+
+                    CameraPreview(camera: camera) { point, size in
+                        camera.focus(at: point, in: size)
+                        withAnimation(.easeOut(duration: 0.25)) {
+                            focusPoint = point
+                        }
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+                            withAnimation { focusPoint = nil }
+                        }
+                    }
+                    .clipShape(RoundedRectangle(cornerRadius: 20))
+
+                    if let point = focusPoint {
+                        Circle()
+                            .stroke(Color.yellow, lineWidth: 2)
+                            .frame(width: 60, height: 60)
+                            .position(point)
+                            .transition(.opacity)
+                    }
+
+                    Color.white
+                        .opacity(flashOpacity)
+                        .clipShape(RoundedRectangle(cornerRadius: 20))
+                        .allowsHitTesting(false)
                 }
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
-                    withAnimation { focusPoint = nil }
-                }
-            }
-            .clipShape(RoundedRectangle(cornerRadius: 20))
-            .overlay(
-                RoundedRectangle(cornerRadius: 20)
-                    .stroke(Color.white.opacity(0.4), lineWidth: 2)
-            )
-            .ignoresSafeArea()
+                .aspectRatio(9 / 16, contentMode: .fit)
+                .frame(maxWidth: 410)
+                .padding(.horizontal, 4)
+                .padding(.top, 16)
 
-            if let point = focusPoint {
-                Circle()
-                    .stroke(Color.yellow, lineWidth: 2)
-                    .frame(width: 60, height: 60)
-                    .position(point)
-                    .transition(.opacity)
-            }
+                Spacer(minLength: 8)
 
-            Color.white
-                .opacity(flashOpacity)
-                .ignoresSafeArea()
-
-            VStack {
-                Spacer()
                 Button(action: {
                     withAnimation(.easeIn(duration: 0.1)) { flashOpacity = 0.8 }
                     camera.capturePhoto()
@@ -55,7 +61,7 @@ struct ContentView: View {
                             .frame(width: 60, height: 60)
                     }
                 }
-                .padding(.bottom, 40)
+                .padding(.bottom, 28)
             }
         }
         .onAppear { camera.start() }
