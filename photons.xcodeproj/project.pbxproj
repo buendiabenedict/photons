@@ -52,6 +52,7 @@
 				BB000003 /* CameraModel.swift */,
 				BB000004 /* CameraPreview.swift */,
 				BB000005 /* GalleryView.swift */,
+				BB000006 /* Assets.xcassets */,
 			);
 			path = photons;
 			sourceTree = "<group>";
@@ -122,6 +123,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				AA000006 /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -239,6 +241,10 @@
 	};
 	rootObject = JJ000001 /* Project object */;
 }
+
+
+
+
 
 
 
