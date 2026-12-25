@@ -42,7 +42,17 @@ class CameraModel: NSObject, ObservableObject {
 
         // Use the highest resolution format available
         let formats = device.formats
-        if let bestFormat = formats.max(by: { $0.videoDimensions.width * $0.videoDimensions.height < $1.videoDimensions.width * $1.videoDimensions.height }) {
+        var bestFormat: AVCaptureDevice.Format?
+        var bestPixels: Int64 = 0
+        for format in formats {
+            let dims = format.videoDimensions
+            let pixels = Int64(dims.width) * Int64(dims.height)
+            if pixels > bestPixels {
+                bestPixels = pixels
+                bestFormat = format
+            }
+        }
+        if let bestFormat = bestFormat {
             do {
                 try device.lockForConfiguration()
                 device.activeFormat = bestFormat
