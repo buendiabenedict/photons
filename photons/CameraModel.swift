@@ -40,6 +40,18 @@ class CameraModel: NSObject, ObservableObject {
 
         guard let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back) else { return }
 
+        // Use the highest resolution format available
+        let formats = device.formats
+        if let bestFormat = formats.max(by: { $0.videoDimensions.width * $0.videoDimensions.height < $1.videoDimensions.width * $1.videoDimensions.height }) {
+            do {
+                try device.lockForConfiguration()
+                device.activeFormat = bestFormat
+                device.unlockForConfiguration()
+            } catch {
+                print("Format error: \(error)")
+            }
+        }
+
         do {
             let input = try AVCaptureDeviceInput(device: device)
             if session.canAddInput(input) { session.addInput(input) }
