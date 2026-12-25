@@ -121,6 +121,7 @@ class CameraModel: NSObject, ObservableObject {
             print("Focus error: \(error)")
         }
     }
+    private func saveToLibrary(_ image: UIImage) {
         PHPhotoLibrary.requestAuthorization { status in
             guard status == .authorized || status == .limited else { return }
             PHPhotoLibrary.shared().performChanges({
