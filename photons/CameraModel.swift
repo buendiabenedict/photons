@@ -40,6 +40,7 @@ class CameraModel: NSObject, ObservableObject {
 
         guard let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back) else { return }
 
+        let formats = device.formats
         // Prefer a 9:16 (16:9) format for true full-frame capture
         var bestFormat: AVCaptureDevice.Format?
         var bestPixels: Int64 = 0
