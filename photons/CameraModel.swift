@@ -228,7 +228,7 @@ class VideoRecordingDelegate: NSObject, AVCaptureFileOutputRecordingDelegate {
         self.completion = completion
     }
 
-    func fileOutput(_ output: AVCaptureFileOutput, didFinishRecordingTo outputFileURL: URL?, from connection: AVCaptureConnection?, error: Error?) {
+    func fileOutput(_ output: AVCaptureFileOutput, didFinishRecordingTo outputFileURL: URL, from connections: [AVCaptureConnection], error: (any Error)?) {
         completion(outputFileURL)
     }
 }
