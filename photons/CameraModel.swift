@@ -4,6 +4,7 @@ import UIKit
 
 class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBufferDelegate, AVCaptureAudioDataOutputSampleBufferDelegate {
     @Published var isRecording = false
+    @Published var flashMode = 0
     @Published var videoURL: URL?
     @Published var videoDuration: Double = 0
     @Published var capturedImage: UIImage?
@@ -132,9 +133,26 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
         }
     }
 
+    func setFlashMode(_ mode: Int) {
+        flashMode = mode
+        guard let device = (session.inputs.first as? AVCaptureDeviceInput)?.device else { return }
+        if device.hasTorch {
+            do {
+                try device.lockForConfiguration()
+                device.torchMode = (mode == 1) ? .on : .off
+                device.unlockForConfiguration()
+            } catch { print("Flash error: \(error)") }
+        }
+    }
+
     func capturePhoto() {
         let settings = AVCapturePhotoSettings()
         settings.isHighResolutionPhotoEnabled = true
+        switch flashMode {
+        case 1: settings.flashMode = .on
+        case 2: settings.flashMode = .auto
+        default: settings.flashMode = .off
+        }
         photoDelegate = PhotoCaptureDelegate { [weak self] image in
             guard let image = image else { return }
             DispatchQueue.main.async {
