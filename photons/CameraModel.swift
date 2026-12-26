@@ -86,8 +86,7 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
     }
 
     private func formatDimensions(_ format: AVCaptureDevice.Format) -> CGSize {
-        var dims = CMVideoDimensions(width: 0, height: 0)
-        CMVideoFormatDescriptionGetDimensions(format.formatDescription, dimensionsOut: &dims)
+        let dims = CMVideoFormatDescriptionGetDimensions(format.formatDescription)
         return CGSize(width: Int(dims.width), height: Int(dims.height))
     }
 
@@ -178,7 +177,7 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
 
     func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
         guard isRecording else { return }
-        writeQueue.async { [weak self] in
+        let workItem = DispatchWorkItem { [weak self] in
             guard let self = self else { return }
             guard let writerInput = self.writerInput else { return }
             guard writerInput.isReadyForMoreMediaData else { return }
@@ -204,6 +203,7 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
             ) else { return }
             writerInput.append(outBuffer)
         }
+        writeQueue.async(execute: workItem)
     }
 
     private func cropToNineSix(_ source: CVPixelBuffer) -> CVPixelBuffer? {
