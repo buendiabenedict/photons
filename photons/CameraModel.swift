@@ -235,7 +235,7 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
                 return
             }
             let pts = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
-            if CMTimeCompare(pts, self.lastPTS) <= 0 { return }
+            if self.lastPTS.isValid && CMTimeCompare(pts, self.lastPTS) <= 0 { return }
             self.lastPTS = pts
             if !self.sessionStarted {
                 self.writer?.startSession(atSourceTime: pts)
@@ -306,4 +306,6 @@ class PhotoCaptureDelegate: NSObject, AVCapturePhotoCaptureDelegate {
         completion(image)
     }
 }
+
+
 
