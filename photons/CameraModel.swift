@@ -109,7 +109,7 @@ class CameraModel: NSObject, ObservableObject {
                 }
             }
         }
-        videoOutput.startRecording(to: url, recordingDelegate: recordingDelegate)
+        videoOutput.startRecording(to: url, recordingDelegate: recordingDelegate!)
         videoURL = url
         isRecording = true
         videoDuration = 0
