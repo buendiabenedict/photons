@@ -13,7 +13,6 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
     @Published var isRecording = false
     @Published var videoURL: URL?
     @Published var videoDuration: Double = 0
-    private let colorSpace = CGColorSpaceCreateDeviceRGB()
 
     private var photoDelegate: PhotoCaptureDelegate?
     private var durationTimer: Timer?
@@ -23,9 +22,6 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
     private var sessionStarted = false
     private var writeQueue = DispatchQueue(label: "camera.video.write")
     private var videoQueue = DispatchQueue(label: "camera.video.capture")
-
-    private lazy var ciContext: CIContext = CIContext()
-
     func start() {
         checkPermission { [weak self] granted in
             guard granted else { return }
@@ -153,11 +149,7 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
                 DispatchQueue.main.async { self.isRecording = false }
                 return
             }
-            let settings: [String: Any] = [
-                AVVideoCodecKey: AVVideoCodecType.hevc,
-                AVVideoWidthKey: 2160,
-                AVVideoHeightKey: 3840
-            ]
+            let settings: [String: Any] = [AVVideoCodecKey: AVVideoCodecType.hevc]
             let input = AVAssetWriterInput(mediaType: .video, outputSettings: settings)
             input.expectsMediaDataInRealTime = true
             self.writerInput = input
@@ -198,61 +190,14 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
             guard let self = self else { return }
             guard self.writer?.status == .writing else { return }
             guard let writerInput = self.writerInput, writerInput.isReadyForMoreMediaData else { return }
-            guard let pixelBuffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
-            guard let cropped = self.cropToNineSix(pixelBuffer) else { return }
-            var formatDescription: CMVideoFormatDescription?
-            let status = CMVideoFormatDescriptionCreateForImageBuffer(
-                allocator: kCFAllocatorDefault,
-                imageBuffer: cropped,
-                formatDescriptionOut: &formatDescription
-            )
-            guard status == noErr, let formatDescription = formatDescription else { return }
             let pts = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
-            let duration = CMSampleBufferGetDuration(sampleBuffer)
             if !sessionStarted {
                 writer?.startSession(atSourceTime: pts)
                 sessionStarted = true
             }
-            var timing = CMSampleTimingInfo(duration: duration, presentationTimeStamp: pts, decodeTimeStamp: .invalid)
-            var outBuffer: CMSampleBuffer?
-            let sbStatus = CMSampleBufferCreateReadyWithImageBuffer(
-                allocator: kCFAllocatorDefault,
-                imageBuffer: cropped,
-                formatDescription: formatDescription,
-                sampleTiming: &timing,
-                sampleBufferOut: &outBuffer
-            )
-            guard sbStatus == noErr, let outBuffer = outBuffer else { return }
-            writerInput.append(outBuffer)
+            writerInput.append(sampleBuffer)
         }
         writeQueue.async(execute: workItem)
-    }
-
-    private func cropToNineSix(_ source: CVPixelBuffer) -> CVPixelBuffer? {
-        let srcWidth = CVPixelBufferGetWidth(source)
-        let srcHeight = CVPixelBufferGetHeight(source)
-        let targetAspect = 9.0 / 16.0
-        var cropW = CGFloat(srcHeight) * targetAspect
-        var cropH = CGFloat(srcHeight)
-        if cropW > CGFloat(srcWidth) {
-            cropW = CGFloat(srcWidth)
-            cropH = CGFloat(srcWidth) * 16.0 / 9.0
-        }
-        if Int(cropW) % 2 != 0 { cropW += 1 }
-        if Int(cropH) % 2 != 0 { cropH += 1 }
-        let cropRect = CGRect(x: (CGFloat(srcWidth) - cropW) / 2, y: (CGFloat(srcHeight) - cropH) / 2, width: cropW, height: cropH)
-        let srcImage = CIImage(cvPixelBuffer: source)
-        let cropped = srcImage.cropped(to: cropRect)
-        let attrs: [String: Any] = [
-            kCVPixelBufferCGImageCompatibilityKey as String: true,
-            kCVPixelBufferCGBitmapContextCompatibilityKey as String: true,
-            kCVPixelBufferIOSurfacePropertiesKey as String: [:]
-        ]
-        var dst: CVPixelBuffer?
-        let status = CVPixelBufferCreate(kCFAllocatorDefault, Int(cropW), Int(cropH), kCVPixelFormatType_32BGRA, attrs as CFDictionary, &dst)
-        guard status == kCVReturnSuccess, let dst = dst else { return nil }
-        ciContext.render(cropped, to: dst, bounds: cropped.extent, colorSpace: colorSpace)
-        return dst
     }
 
     private func cropToAspect(_ image: UIImage, aspect: CGFloat) -> UIImage {
