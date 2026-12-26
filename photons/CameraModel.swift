@@ -332,3 +332,4 @@ class PhotoCaptureDelegate: NSObject, AVCapturePhotoCaptureDelegate {
 }
 
 
+}
