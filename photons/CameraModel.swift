@@ -87,7 +87,7 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
 
     private func formatDimensions(_ format: AVCaptureDevice.Format) -> CGSize {
         var dims = CMVideoDimensions(width: 0, height: 0)
-        CMVideoFormatDescriptionGetDimensions(format.formatDescription, dimensions: &dims)
+        CMVideoFormatDescriptionGetDimensions(format.formatDescription, dimensionsOut: &dims)
         return CGSize(width: Int(dims.width), height: Int(dims.height))
     }
 
@@ -166,7 +166,7 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
         durationTimer = nil
         writeQueue.async { [weak self] in
             guard let self = self else { return }
-            self.writerInput?.markFinished()
+            self.writerInput?.markAsFinished()
             self.writer?.finishWriting { [weak self] in
                 DispatchQueue.main.async {
                     guard let self = self else { return }
@@ -233,7 +233,7 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
         var dst: CVPixelBuffer?
         let status = CVPixelBufferCreate(kCFAllocatorDefault, Int(cropW), Int(cropH), kCVPixelFormatType_32BGRA, attrs as CFDictionary, &dst)
         guard status == kCVReturnSuccess, let dst = dst else { return nil }
-        ciContext.render(cropped, to: dst, colorSpace: CGColorSpaceCreateDeviceRGB())
+        ciContext.render(cropped, to: dst, bounds: cropped.extent, colorSpace: CGColorSpaceCreateDeviceRGB())
         return dst
     }
 
