@@ -18,24 +18,47 @@ jobs:
       - name: Select Xcode
         run: sudo xcode-select -s /Applications/Xcode.app
 
+      - name: Print Xcode environment
+        run: |
+          echo "=== Xcode select ==="
+          xcode-select -p
+          echo "=== Xcode version ==="
+          xcodebuild -version
+          echo "=== SDKs ==="
+          xcodebuild -showsdks
+
+      - name: Isolate DerivedData
+        run: rm -rf /tmp/dd
+
       - name: Build
         run: |
           xcodebuild -project photons.xcodeproj \
             -scheme photons \
             -sdk iphoneos \
             -configuration Release \
-            -derivedDataPath build \
+            -derivedDataPath /tmp/dd \
+            -IDEBuildOperationMaxNumberOfConcurrentCompileTasks=2 \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO
 
       - name: Package IPA
         run: |
           mkdir -p Payload
-          cp -r build/Build/Products/Release-iphoneos/photons.app Payload/
-          zip -r photons.ipa Payload
+          cp -r /tmp/dd/Build/Products/Release-iphoneos/photons.app Payload/
+          zip -r photons.ipa Payload/
 
       - name: Upload IPA
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: photons-ipa
           path: photons.ipa
+
+      - name: Upload build diagnostics on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-diagnostics
+          path: |
+            ~/Library/Logs/DiagnosticReports/*.ips
+            ~/Library/Developer/Xcode/DerivedData/**/*.xcresult
