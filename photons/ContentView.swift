@@ -111,11 +111,6 @@ struct ContentView: View {
             if camera.isRecording { camera.stopRecording() }
             camera.stop()
         }
-        .sheet(isPresented: Binding(get: { camera.showVideoPlayer }, set: { camera.showVideoPlayer = $0 })) {
-            if let url = camera.videoURL {
-                VideoPlayerView(videoURL: url)
-            }
-        }
     }
 
     private func showFocusReticle(at point: CGPoint, in size: CGSize) {
