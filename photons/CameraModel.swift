@@ -144,7 +144,12 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
         let input = AVAssetWriterInput(mediaType: .video, outputSettings: settings)
         writerInput = input
         writer?.add(input)
-        writer?.startWriting()
+        if !(writer?.startWriting() ?? false) {
+            print("startWriting failed: \(writer?.error?.localizedDescription ?? "unknown")")
+            writer = nil
+            writerInput = nil
+            return
+        }
         videoURL = url
         isRecording = true
         sessionStarted = false
