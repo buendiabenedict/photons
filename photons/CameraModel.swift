@@ -221,7 +221,7 @@ class PhotoCaptureDelegate: NSObject, AVCapturePhotoCaptureDelegate {
     }
 }
 
-class VideoRecordingDelegate: NSObject, AVCaptureMovieFileOutputDelegate {
+class VideoRecordingDelegate: NSObject, AVCaptureFileOutputDelegate {
     let completion: (URL?) -> Void
 
     init(completion: @escaping (URL?) -> Void) {
