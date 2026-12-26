@@ -17,6 +17,7 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
     var preview: AVCaptureVideoPreviewLayer?
 
     private var photoDelegate: PhotoCaptureDelegate?
+    private var durationTimer: Timer?
     private var unlockWorkItem: DispatchWorkItem?
     private var recordingStartDate: Date?
     private var writer: AVAssetWriter?
@@ -133,13 +134,13 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
         }
     }
 
-    func setFlashMode(_ mode: Int) {
+    func setFlashMode(_ mode: Int, video: Bool = false) {
         flashMode = mode
         guard let device = (session.inputs.first as? AVCaptureDeviceInput)?.device else { return }
         if device.hasTorch {
             do {
                 try device.lockForConfiguration()
-                device.torchMode = (mode == 1) ? .on : .off
+                device.torchMode = (video && mode == 1) ? .on : .off
                 device.unlockForConfiguration()
             } catch { print("Flash error: \(error)") }
         }

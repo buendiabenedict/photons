@@ -48,7 +48,7 @@ struct ContentView: View {
                 HStack(spacing: 24) {
                     Button(action: {
                         let next = (camera.flashMode + 1) % (isVideoMode ? 2 : 3)
-                        camera.setFlashMode(next)
+                        camera.setFlashMode(next, video: isVideoMode)
                     }) {
                         Image(systemName: camera.flashMode == 0 ? "bolt.slash" : (camera.flashMode == 1 ? "bolt" : "bolt.badge.a"))
                             .font(.system(size: 22))
@@ -58,7 +58,12 @@ struct ContentView: View {
                             .clipShape(Circle())
                     }
 
-                    Button(action: { isVideoMode.toggle() }) {
+                    Button(action: {
+                        isVideoMode.toggle()
+                        if isVideoMode && camera.flashMode == 2 {
+                            camera.setFlashMode(0, video: true)
+                        }
+                    }) {
                         Image(systemName: isVideoMode ? "video" : "camera")
                             .font(.system(size: 22))
                             .foregroundColor(.white)
