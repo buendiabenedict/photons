@@ -191,6 +191,7 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
             )
             guard status == noErr, let formatDescription = formatDescription else { return }
             let pts = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
+            let duration = CMSampleBufferGetDuration(sampleBuffer)
             var timing = CMSampleTimingInfo(duration: duration, presentationTimeStamp: pts, decodeTimeStamp: .invalid)
             var outBuffer: CMSampleBuffer?
             let sbStatus = CMSampleBufferCreateReadyWithImageBuffer(
