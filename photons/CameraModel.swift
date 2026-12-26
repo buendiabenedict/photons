@@ -16,7 +16,6 @@ class CameraModel: NSObject, ObservableObject {
 
     private var photoDelegate: PhotoCaptureDelegate?
     private var durationTimer: Timer?
-    private var recordingDelegate: VideoRecordingDelegate?
     private var recordingStartDate: Date?
 
     func start() {
@@ -95,20 +94,6 @@ class CameraModel: NSObject, ObservableObject {
         let tempDir = FileManager.default.temporaryDirectory
         let filename = "video_\(UUID().uuidString).mov"
         let url = tempDir.appendingPathComponent(filename)
-        recordingDelegate = VideoRecordingDelegate { [weak self] videoURL in
-            guard let self = self, let videoURL = videoURL else { return }
-            DispatchQueue.main.async {
-                self.isRecording = false
-                self.durationTimer?.invalidate()
-                self.durationTimer = nil
-                if FileManager.default.fileExists(atPath: videoURL.path) {
-                    self.videoURL = videoURL
-                    self.saveVideoToLibrary(videoURL)
-                    self.showVideoPlayer = true
-                }
-            }
-        }
-        videoOutput.recordingDelegate = recordingDelegate
         videoOutput.startRecording(to: url)
         videoURL = url
         isRecording = true
@@ -124,6 +109,16 @@ class CameraModel: NSObject, ObservableObject {
         guard videoOutput.isRecording else { return }
         videoOutput.stopRecording()
         isRecording = false
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+            guard let self = self else { return }
+            self.durationTimer?.invalidate()
+            self.durationTimer = nil
+            self.recordingStartDate = nil
+            if let url = self.videoOutput.outputURLs.last, FileManager.default.fileExists(atPath: url.path) {
+                self.saveVideoToLibrary(url)
+                self.showVideoPlayer = true
+            }
+        }
     }
 
     private func saveVideoToLibrary(_ url: URL) {
@@ -218,17 +213,5 @@ class PhotoCaptureDelegate: NSObject, AVCapturePhotoCaptureDelegate {
             return
         }
         completion(image)
-    }
-}
-
-class VideoRecordingDelegate: NSObject, AVCaptureFileOutputDelegate {
-    let completion: (URL?) -> Void
-
-    init(completion: @escaping (URL?) -> Void) {
-        self.completion = completion
-    }
-
-    func fileOutput(_ output: AVCaptureMovieFileOutput, didFinishRecordingTo outputFileURL: URL?, from connection: AVCaptureConnection?, error: Error?) {
-        completion(outputFileURL)
     }
 }
