@@ -187,9 +187,7 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
             let status = CMVideoFormatDescriptionCreateForImageBuffer(
                 allocator: kCFAllocatorDefault,
                 imageBuffer: cropped,
-                formatDescriptionOut: &formatDescription,
-                blockBudget: nil,
-                encoderSpecificData: nil
+                formatDescriptionOut: &formatDescription
             )
             guard status == noErr, let formatDescription = formatDescription else { return }
             let pts = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
