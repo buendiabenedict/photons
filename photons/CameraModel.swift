@@ -13,6 +13,7 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
     @Published var isRecording = false
     @Published var videoURL: URL?
     @Published var videoDuration: Double = 0
+    private let colorSpace = CGColorSpaceCreateDeviceRGB()
 
     private var photoDelegate: PhotoCaptureDelegate?
     private var durationTimer: Timer?
@@ -134,22 +135,6 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
         guard !isRecording else { return }
         let tempDir = FileManager.default.temporaryDirectory
         let url = tempDir.appendingPathComponent("video_\(UUID().uuidString).mov")
-        do {
-            writer = try AVAssetWriter(outputURL: url, fileType: .mov)
-        } catch {
-            print("Writer error: \(error)")
-            return
-        }
-        let settings: [String: Any] = [AVVideoCodecKey: AVVideoCodecType.hevc]
-        let input = AVAssetWriterInput(mediaType: .video, outputSettings: settings)
-        writerInput = input
-        writer?.add(input)
-        if !(writer?.startWriting() ?? false) {
-            print("startWriting failed: \(writer?.error?.localizedDescription ?? "unknown")")
-            writer = nil
-            writerInput = nil
-            return
-        }
         videoURL = url
         isRecording = true
         sessionStarted = false
@@ -158,6 +143,31 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
         durationTimer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
             guard let self = self, let start = self.recordingStartDate else { return }
             self.videoDuration = Date().timeIntervalSince(start)
+        }
+        writeQueue.async { [weak self] in
+            guard let self = self else { return }
+            do {
+                self.writer = try AVAssetWriter(outputURL: url, fileType: .mov)
+            } catch {
+                print("Writer error: \(error)")
+                DispatchQueue.main.async { self.isRecording = false }
+                return
+            }
+            let settings: [String: Any] = [
+                AVVideoCodecKey: AVVideoCodecType.hevc,
+                AVVideoWidthKey: 2160,
+                AVVideoHeightKey: 3840
+            ]
+            let input = AVAssetWriterInput(mediaType: .video, outputSettings: settings)
+            input.expectsMediaDataInRealTime = true
+            self.writerInput = input
+            self.writer?.add(input)
+            if !(self.writer?.startWriting() ?? false) {
+                print("startWriting failed: \(self.writer?.error?.localizedDescription ?? "unknown")")
+                self.writer = nil
+                self.writerInput = nil
+                DispatchQueue.main.async { self.isRecording = false }
+            }
         }
     }
 
@@ -183,11 +193,11 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
     }
 
     func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
-        guard isRecording else { return }
+        guard isRecording, writer?.status == .writing else { return }
         let workItem = DispatchWorkItem { [weak self] in
             guard let self = self else { return }
-            guard let writerInput = self.writerInput else { return }
-            guard writerInput.isReadyForMoreMediaData else { return }
+            guard self.writer?.status == .writing else { return }
+            guard let writerInput = self.writerInput, writerInput.isReadyForMoreMediaData else { return }
             guard let pixelBuffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
             guard let cropped = self.cropToNineSix(pixelBuffer) else { return }
             var formatDescription: CMVideoFormatDescription?
@@ -241,7 +251,7 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
         var dst: CVPixelBuffer?
         let status = CVPixelBufferCreate(kCFAllocatorDefault, Int(cropW), Int(cropH), kCVPixelFormatType_32BGRA, attrs as CFDictionary, &dst)
         guard status == kCVReturnSuccess, let dst = dst else { return nil }
-        ciContext.render(cropped, to: dst, bounds: cropped.extent, colorSpace: CGColorSpaceCreateDeviceRGB())
+        ciContext.render(cropped, to: dst, bounds: cropped.extent, colorSpace: colorSpace)
         return dst
     }
 
