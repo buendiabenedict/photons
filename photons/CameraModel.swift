@@ -16,10 +16,8 @@ class CameraModel: NSObject, ObservableObject {
 
     private var photoDelegate: PhotoCaptureDelegate?
     private var durationTimer: Timer?
-
-    var isVideoOutputSetup: Bool {
-        session.canSetActiveVideoFormat(nil) == false || videoOutput.isRecording == false
-    }
+    private var recordingDelegate: VideoRecordingDelegate?
+    private var recordingStartDate: Date?
 
     func start() {
         checkPermission { [weak self] granted in
@@ -97,38 +95,42 @@ class CameraModel: NSObject, ObservableObject {
         let tempDir = FileManager.default.temporaryDirectory
         let filename = "video_\(UUID().uuidString).mov"
         let url = tempDir.appendingPathComponent(filename)
-        if videoOutput.canRecord() {
-            videoOutput.startRecording(to: url)
-            videoURL = url
-            isRecording = true
-            videoDuration = 0
-            durationTimer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
-                self?.videoDuration = self?.videoOutput.minutableDuration ?? 0
+        recordingDelegate = VideoRecordingDelegate { [weak self] videoURL in
+            guard let self = self, let videoURL = videoURL else { return }
+            DispatchQueue.main.async {
+                self.isRecording = false
+                self.durationTimer?.invalidate()
+                self.durationTimer = nil
+                if FileManager.default.fileExists(atPath: videoURL.path) {
+                    self.videoURL = videoURL
+                    self.saveVideoToLibrary(videoURL)
+                    self.showVideoPlayer = true
+                }
             }
+        }
+        videoOutput.recordingDelegate = recordingDelegate
+        videoOutput.startRecording(to: url)
+        videoURL = url
+        isRecording = true
+        videoDuration = 0
+        recordingStartDate = Date()
+        durationTimer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
+            guard let self = self, let start = self.recordingStartDate else { return }
+            self.videoDuration = Date().timeIntervalSince(start)
         }
     }
 
     func stopRecording() {
         guard videoOutput.isRecording else { return }
-        videoOutput.stopRecording { [weak self] _, error in
-            guard let self = self else { return }
-            DispatchQueue.main.async {
-                self.isRecording = false
-                self.durationTimer?.invalidate()
-                self.durationTimer = nil
-                if let url = self.videoURL, FileManager.default.fileExists(atPath: url.path) {
-                    self.saveVideoToLibrary(url)
-                    self.showVideoPlayer = true
-                }
-            }
-        }
+        videoOutput.stopRecording()
+        isRecording = false
     }
 
     private func saveVideoToLibrary(_ url: URL) {
         PHPhotoLibrary.requestAuthorization { status in
             guard status == .authorized || status == .limited else { return }
             PHPhotoLibrary.shared().performChanges({
-                PHAssetChangeRequest.creationRequestForAssetFromVideo(atURL: url)
+                PHAssetChangeRequest.creationRequestForAssetFromVideo(atFileURL: url)
             }) { _, error in
                 if let error = error { print("Video save error: \(error)") }
             }
@@ -216,5 +218,17 @@ class PhotoCaptureDelegate: NSObject, AVCapturePhotoCaptureDelegate {
             return
         }
         completion(image)
+    }
+}
+
+class VideoRecordingDelegate: NSObject, AVCaptureMovieFileOutputDelegate {
+    let completion: (URL?) -> Void
+
+    init(completion: @escaping (URL?) -> Void) {
+        self.completion = completion
+    }
+
+    func fileOutput(_ output: AVCaptureMovieFileOutput, didFinishRecordingTo outputFileURL: URL?, from connection: AVCaptureConnection?, error: Error?) {
+        completion(outputFileURL)
     }
 }
