@@ -32,27 +32,11 @@ struct ContentView: View {
                     Color.white
                         .opacity(flashOpacity)
                         .allowsHitTesting(false)
-
-                    if camera.isRecording {
-                        HStack(spacing: 8) {
-                            Circle()
-                                .fill(Color.red)
-                                .frame(width: 10, height: 10)
-                            Text(String(format: "%d:%02d", Int(camera.videoDuration) / 60, Int(camera.videoDuration) % 60))
-                                .font(.caption.bold())
-                                .foregroundColor(.white)
-                        }
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 6)
-                        .background(.black.opacity(0.6))
-                        .clipShape(Capsule())
-                        .padding(.top, 12)
-                    }
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 20))
                 .overlay(
                     RoundedRectangle(cornerRadius: 20)
-                        .stroke(Color.white.opacity(0.4), lineWidth: 2)
+                        .stroke(camera.isRecording ? Color.red : Color.white.opacity(0.4), lineWidth: 2)
                 )
                 .aspectRatio(9 / 16, contentMode: .fit)
                 .frame(maxWidth: 410)
