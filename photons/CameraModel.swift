@@ -94,7 +94,7 @@ class CameraModel: NSObject, ObservableObject {
         let tempDir = FileManager.default.temporaryDirectory
         let filename = "video_\(UUID().uuidString).mov"
         let url = tempDir.appendingPathComponent(filename)
-        videoOutput.startRecording(to: url)
+        videoOutput.startRecording(to: url, recordingDelegate: nil)
         videoURL = url
         isRecording = true
         videoDuration = 0
