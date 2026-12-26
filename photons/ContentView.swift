@@ -17,7 +17,7 @@ struct ContentView: View {
             VStack(spacing: 16) {
                 ZStack {
                     CameraPreview(camera: camera) { point, size in
-                        camera.focus(at: point, in: size)
+                        self.camera.focus(at: point, in: size)
                         showFocusReticle(at: point, in: size)
                     }
 
