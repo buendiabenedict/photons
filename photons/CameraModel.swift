@@ -19,6 +19,7 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
     private var recordingStartDate: Date?
     private var writer: AVAssetWriter?
     private var writerInput: AVAssetWriterInput?
+    private var sessionStarted = false
     private var writeQueue = DispatchQueue(label: "camera.video.write")
     private var videoQueue = DispatchQueue(label: "camera.video.capture")
 
@@ -146,6 +147,7 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
         writer?.startWriting()
         videoURL = url
         isRecording = true
+        sessionStarted = false
         videoDuration = 0
         recordingStartDate = Date()
         durationTimer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
@@ -192,6 +194,10 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
             guard status == noErr, let formatDescription = formatDescription else { return }
             let pts = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
             let duration = CMSampleBufferGetDuration(sampleBuffer)
+            if !sessionStarted {
+                writer?.startSession(atSourceTime: pts)
+                sessionStarted = true
+            }
             var timing = CMSampleTimingInfo(duration: duration, presentationTimeStamp: pts, decodeTimeStamp: .invalid)
             var outBuffer: CMSampleBuffer?
             let sbStatus = CMSampleBufferCreateReadyWithImageBuffer(
