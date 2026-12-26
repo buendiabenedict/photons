@@ -4,7 +4,7 @@ import Photos
 import CoreImage
 import CoreVideo
 
-class CameraModel: NSObject, ObservableObject {
+class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     @Published var session = AVCaptureSession()
     @Published var output = AVCapturePhotoOutput()
     @Published var videoOutput = AVCaptureVideoDataOutput()
@@ -17,14 +17,10 @@ class CameraModel: NSObject, ObservableObject {
     private var photoDelegate: PhotoCaptureDelegate?
     private var durationTimer: Timer?
     private var recordingStartDate: Date?
-
     private var writer: AVAssetWriter?
     private var writerInput: AVAssetWriterInput?
     private var writeQueue = DispatchQueue(label: "camera.video.write")
-    private var pendingBuffer: CMSampleBuffer?
-    private var isFinishing = false
-    private var onRecordFinish: ((URL?) -> Void)?
-    private let videoQueue = DispatchQueue(label: "camera.video.capture")
+    private var videoQueue = DispatchQueue(label: "camera.video.capture")
 
     private lazy var ciContext: CIContext = CIContext()
 
@@ -74,12 +70,11 @@ class CameraModel: NSObject, ObservableObject {
         }
 
         if let videoConnection = videoOutput.connection(with: .video) {
-            videoOutput.videoSettings = [kCVPixelBufferPixelFormatTypeKey: kCVPixelFormatType_32BGRA]
-            configureVideoFormat(connection: videoConnection, device: device)
             if videoConnection.isVideoOrientationSupported {
                 videoConnection.videoOrientation = .portrait
             }
         }
+        configureVideoFormat(device: device)
 
         videoOutput.setSampleBufferDelegate(self, queue: videoQueue)
 
@@ -90,20 +85,35 @@ class CameraModel: NSObject, ObservableObject {
         }
     }
 
-    private func configureVideoFormat(connection: AVCaptureConnection, device: AVCaptureDevice) {
+    private func formatDimensions(_ format: AVCaptureDevice.Format) -> CGSize {
+        var dims = CMVideoDimensions(width: 0, height: 0)
+        CMVideoFormatDescriptionGetDimensions(format.formatDescription, dimensions: &dims)
+        return CGSize(width: Int(dims.width), height: Int(dims.height))
+    }
+
+    private func configureVideoFormat(device: AVCaptureDevice) {
         let formats = device.formats
-        let fourK = formats.filter { $0.videoDimensions.width >= 3840 }
+        let fourK = formats.filter { formatDimensions($0).width >= 3840 }
         let pool = fourK.isEmpty ? formats : fourK
-        let best = pool.max(by: {
-            let a = $0.videoDimensions.width * $0.videoDimensions.height
-            let b = $1.videoDimensions.width * $1.videoDimensions.height
-            if a == b {
-                return $0.videoSupportedFrameRateRanges.first?.maxFrameRate ?? 0 < $1.videoSupportedFrameRateRanges.first?.maxFrameRate ?? 0
+        let best = pool.max(by: { a, b in
+            let da = formatDimensions(a)
+            let db = formatDimensions(b)
+            let pa = da.width * da.height
+            let pb = db.width * db.height
+            if pa == pb {
+                let fa = a.videoSupportedFrameRateRanges.first?.maxFrameRate ?? 0
+                let fb = b.videoSupportedFrameRateRanges.first?.maxFrameRate ?? 0
+                return fa < fb
             }
-            return a < b
+            return pa < pb
         })
-        if let best = best {
-            connection.activeVideoFormat = best
+        guard let best = best else { return }
+        do {
+            try device.lockForConfiguration()
+            device.activeFormat = best
+            device.unlockForConfiguration()
+        } catch {
+            print("Format error: \(error)")
         }
     }
 
@@ -130,16 +140,15 @@ class CameraModel: NSObject, ObservableObject {
             print("Writer error: \(error)")
             return
         }
-        let settings: [String: Any] = [
-            AVVideoCodecKey: AVVideoCodecType.hevc,
-            AVVideoQualityKey: AVVideoQualityKey.high
-        ]
+        let settings: [String: Any] = [AVVideoCodecKey: AVVideoCodecType.hevc]
         let input = AVAssetWriterInput(mediaType: .video, outputSettings: settings)
-        input.expectsMediaTimestampsInRealTime = false
         writerInput = input
         writer?.add(input)
         writer?.startWriting()
-        writerInput?.isReadyForMoreMediaData = true
+        let input = AVAssetWriterInput(mediaType: .video, outputSettings: settings)
+        writerInput = input
+        writer?.add(input)
+        writer?.startWriting()
         videoURL = url
         isRecording = true
         videoDuration = 0
@@ -170,9 +179,11 @@ class CameraModel: NSObject, ObservableObject {
             }
         }
     }
+        }
+    }
 
     func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
-        guard isRecording, let sampleBuffer = sampleBuffer else { return }
+        guard isRecording else { return }
         writeQueue.async { [weak self] in
             guard let self = self else { return }
             guard let writerInput = self.writerInput else { return }
@@ -197,11 +208,7 @@ class CameraModel: NSObject, ObservableObject {
                 presentationTimeStamp: pts,
                 duration: duration
             ) else { return }
-            if writerInput.isReadyForMoreMediaData {
-                writerInput.append(outBuffer)
-            } else {
-                self.pendingBuffer = outBuffer
-            }
+            writerInput.append(outBuffer)
         }
     }
 
@@ -221,14 +228,14 @@ class CameraModel: NSObject, ObservableObject {
         let srcImage = CIImage(cvPixelBuffer: source)
         let cropped = srcImage.cropped(to: cropRect)
         let attrs: [String: Any] = [
-            kCVPixelBufferCGImageCompatibilityKey: true,
-            kCVPixelBufferCGBitmapContextCompatibilityKey: true,
-            kCVPixelBufferIOSurfacePropertiesKey: [:]
+            kCVPixelBufferCGImageCompatibilityKey as String: true,
+            kCVPixelBufferCGBitmapContextCompatibilityKey as String: true,
+            kCVPixelBufferIOSurfacePropertiesKey as String: [:]
         ]
         var dst: CVPixelBuffer?
         let status = CVPixelBufferCreate(kCFAllocatorDefault, Int(cropW), Int(cropH), kCVPixelFormatType_32BGRA, attrs as CFDictionary, &dst)
         guard status == kCVReturnSuccess, let dst = dst else { return nil }
-        try? ciContext.render(cropped, to: dst, colorSpace: CGColorSpaceCreateDeviceRGB())
+        ciContext.render(cropped, to: dst, colorSpace: CGColorSpaceCreateDeviceRGB())
         return dst
     }
 
@@ -326,3 +333,5 @@ class PhotoCaptureDelegate: NSObject, AVCapturePhotoCaptureDelegate {
         completion(image)
     }
 }
+
+
