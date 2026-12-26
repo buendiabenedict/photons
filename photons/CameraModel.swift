@@ -92,7 +92,7 @@ class CameraModel: NSObject, ObservableObject {
         output.capturePhoto(with: settings, delegate: photoDelegate!)
     }
 
-    private     func startRecording() {
+    func startRecording() {
         guard !videoOutput.isRecording else { return }
         let tempDir = FileManager.default.temporaryDirectory
         let filename = "video_\(UUID().uuidString).mov"

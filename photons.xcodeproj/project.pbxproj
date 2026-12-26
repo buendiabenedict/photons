@@ -13,6 +13,7 @@
 		AA000004 /* CameraPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB000004 /* CameraPreview.swift */; };
 		AA000005 /* GalleryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB000005 /* GalleryView.swift */; };
 		AA000006 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = BB000006 /* Assets.xcassets */; };
+		AA000007 /* VideoPlayerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB000007 /* VideoPlayerView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -22,6 +23,7 @@
 		BB000004 /* CameraPreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraPreview.swift; sourceTree = "<group>"; };
 		BB000005 /* GalleryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GalleryView.swift; sourceTree = "<group>"; };
 		BB000006 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		BB000007 /* VideoPlayerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoPlayerView.swift; sourceTree = "<group>"; };
 		CC000001 /* photons.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = photons.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -53,6 +55,7 @@
 				BB000004 /* CameraPreview.swift */,
 				BB000005 /* GalleryView.swift */,
 				BB000006 /* Assets.xcassets */,
+				BB000007 /* VideoPlayerView.swift */,
 			);
 			path = photons;
 			sourceTree = "<group>";
@@ -139,6 +142,7 @@
 				AA000003 /* CameraModel.swift in Sources */,
 				AA000004 /* CameraPreview.swift in Sources */,
 				AA000005 /* GalleryView.swift in Sources */,
+				AA000007 /* VideoPlayerView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
