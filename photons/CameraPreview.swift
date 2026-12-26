@@ -18,6 +18,8 @@ struct CameraPreview: UIViewRepresentable {
 
         let tap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handleTap(_:)))
         view.addGestureRecognizer(tap)
+        let pinch = UIPinchGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handlePinch(_:)))
+        view.addGestureRecognizer(pinch)
         view.isUserInteractionEnabled = true
         return view
     }
@@ -39,6 +41,14 @@ struct CameraPreview: UIViewRepresentable {
             let view = gesture.view!
             let point = gesture.location(in: view)
             parent.onTap(point, view.bounds.size)
+        }
+        @objc func handlePinch(_ gesture: UIPinchGestureRecognizer) {
+            if gesture.state == .changed {
+                parent.camera.setZoom(gesture.scale)
+            }
+            if gesture.state == .ended {
+                gesture.scale = 1.0
+            }
         }
     }
 }

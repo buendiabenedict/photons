@@ -39,7 +39,7 @@ struct ContentView: View {
                         .stroke(camera.isRecording ? Color.red : Color.white.opacity(0.4), lineWidth: 2)
                 )
                 .aspectRatio(9 / 16, contentMode: .fit)
-                .frame(maxWidth: 410)
+                .frame(maxWidth: 425)
                 .padding(.horizontal, 4)
                 .padding(.top, 16)
 
@@ -47,7 +47,7 @@ struct ContentView: View {
 
                 HStack(spacing: 24) {
                     Button(action: { isVideoMode.toggle() }) {
-                        Image(systemName: isVideoMode ? "camera" : "video")
+                        Image(systemName: isVideoMode ? "video" : "camera")
                             .font(.system(size: 22))
                             .foregroundColor(.white)
                             .padding(10)

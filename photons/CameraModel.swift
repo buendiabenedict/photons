@@ -310,6 +310,16 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
         }
     }
 
+    func setZoom(_ factor: CGFloat) {
+        guard let device = (session.inputs.first as? AVCaptureDeviceInput)?.device else { return }
+        let clamped = min(max(factor, 1.0), device.activeFormat.videoMaxZoomFactor)
+        do {
+            try device.lockForConfiguration()
+            device.videoZoomFactor = clamped
+            device.unlockForConfiguration()
+        } catch { print("Zoom error: \(error)") }
+    }
+
     func focus(at point: CGPoint, in viewSize: CGSize) {
         guard let device = (session.inputs.first as? AVCaptureDeviceInput)?.device else { return }
         let focusPoint: CGPoint
