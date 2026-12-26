@@ -17,7 +17,7 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
     var preview: AVCaptureVideoPreviewLayer?
 
     private var photoDelegate: PhotoCaptureDelegate?
-    private var durationTimer: Timer?
+    private var unlockWorkItem: DispatchWorkItem?
     private var recordingStartDate: Date?
     private var writer: AVAssetWriter?
     private var writerInput: AVAssetWriterInput?
@@ -359,6 +359,27 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
                 device.exposureMode = .autoExpose
             }
             device.unlockForConfiguration()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
+                guard let self = self, let dev = (self.session.inputs.first as? AVCaptureDeviceInput)?.device else { return }
+                do {
+                    try dev.lockForConfiguration()
+                    if dev.isFocusPointOfInterestSupported { dev.focusMode = .locked }
+                    if dev.isExposurePointOfInterestSupported { dev.exposureMode = .locked }
+                    dev.unlockForConfiguration()
+                } catch {}
+                self.unlockWorkItem?.cancel()
+                let w = DispatchWorkItem { [weak self] in
+                    guard let self = self, let dev = (self.session.inputs.first as? AVCaptureDeviceInput)?.device else { return }
+                    do {
+                        try dev.lockForConfiguration()
+                        if dev.isFocusModeSupported(.continuousAutoFocus) { dev.focusMode = .continuousAutoFocus }
+                        if dev.isExposureModeSupported(.continuousAutoExposure) { dev.exposureMode = .continuousAutoExposure }
+                        dev.unlockForConfiguration()
+                    } catch {}
+                }
+                self.unlockWorkItem = w
+                DispatchQueue.main.asyncAfter(deadline: .now() + 3.0, execute: w)
+            }
         } catch {
             print("Focus error: \(error)")
         }
