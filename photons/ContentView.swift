@@ -39,7 +39,7 @@ struct ContentView: View {
                         .stroke(camera.isRecording ? Color.red : Color.white.opacity(0.4), lineWidth: 2)
                 )
                 .aspectRatio(9 / 16, contentMode: .fit)
-                .frame(maxWidth: 425)
+                .frame(maxWidth: 440)
                 .padding(.horizontal, 4)
                 .padding(.top, 16)
 
@@ -50,7 +50,7 @@ struct ContentView: View {
                         let next = (camera.flashMode + 1) % (isVideoMode ? 2 : 3)
                         camera.setFlashMode(next)
                     }) {
-                        Image(systemName: camera.flashMode == 0 ? "bolt.slash" : (camera.flashMode == 1 ? "bolt.fill" : "bolt.badge.a"))
+                        Image(systemName: camera.flashMode == 0 ? "bolt.slash" : (camera.flashMode == 1 ? "bolt" : "bolt.badge.a"))
                             .font(.system(size: 22))
                             .foregroundColor(.white)
                             .padding(10)
