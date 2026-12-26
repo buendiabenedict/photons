@@ -1,23 +1,32 @@
 import SwiftUI
 import AVFoundation
 import Photos
-import AVKit
+import CoreImage
+import CoreVideo
 
 class CameraModel: NSObject, ObservableObject {
     @Published var session = AVCaptureSession()
     @Published var output = AVCapturePhotoOutput()
-    @Published var videoOutput = AVCaptureMovieFileOutput()
+    @Published var videoOutput = AVCaptureVideoDataOutput()
     @Published var preview: AVCaptureVideoPreviewLayer?
     @Published var capturedImage: UIImage?
     @Published var isRecording = false
     @Published var videoURL: URL?
     @Published var videoDuration: Double = 0
-    @Published var showVideoPlayer = false
 
     private var photoDelegate: PhotoCaptureDelegate?
     private var durationTimer: Timer?
     private var recordingStartDate: Date?
-    private var recordingDelegate: VideoRecordingDelegate?
+
+    private var writer: AVAssetWriter?
+    private var writerInput: AVAssetWriterInput?
+    private var writeQueue = DispatchQueue(label: "camera.video.write")
+    private var pendingBuffer: CMSampleBuffer?
+    private var isFinishing = false
+    private var onRecordFinish: ((URL?) -> Void)?
+    private let videoQueue = DispatchQueue(label: "camera.video.capture")
+
+    private lazy var ciContext: CIContext = CIContext()
 
     func start() {
         checkPermission { [weak self] granted in
@@ -27,6 +36,7 @@ class CameraModel: NSObject, ObservableObject {
     }
 
     func stop() {
+        if isRecording { stopRecording() }
         session.stopRunning()
     }
 
@@ -57,7 +67,6 @@ class CameraModel: NSObject, ObservableObject {
         }
 
         if session.canAddOutput(output) { session.addOutput(output) }
-
         if session.canAddOutput(videoOutput) { session.addOutput(videoOutput) }
 
         if let connection = output.connection(with: .video) {
@@ -65,15 +74,36 @@ class CameraModel: NSObject, ObservableObject {
         }
 
         if let videoConnection = videoOutput.connection(with: .video) {
+            videoOutput.videoSettings = [kCVPixelBufferPixelFormatTypeKey: kCVPixelFormatType_32BGRA]
+            configureVideoFormat(connection: videoConnection, device: device)
             if videoConnection.isVideoOrientationSupported {
                 videoConnection.videoOrientation = .portrait
             }
         }
 
+        videoOutput.setSampleBufferDelegate(self, queue: videoQueue)
+
         session.commitConfiguration()
 
         DispatchQueue.global(qos: .userInitiated).async {
             self.session.startRunning()
+        }
+    }
+
+    private func configureVideoFormat(connection: AVCaptureVideoDataOutputVideoConnection, device: AVCaptureDevice) {
+        let formats = device.formats
+        let fourK = formats.filter { $0.videoDimensions.width >= 3840 }
+        let pool = fourK.isEmpty ? formats : fourK
+        let best = pool.max(by: {
+            let a = $0.videoDimensions.width * $0.videoDimensions.height
+            let b = $1.videoDimensions.width * $1.videoDimensions.height
+            if a == b {
+                return $0.videoSupportedFrameRateRanges.first?.maxFrameRate ?? 0 < $1.videoSupportedFrameRateRanges.first?.maxFrameRate ?? 0
+            }
+            return a < b
+        })
+        if let best = best {
+            connection.activeVideoFormat = best
         }
     }
 
@@ -91,25 +121,25 @@ class CameraModel: NSObject, ObservableObject {
     }
 
     func startRecording() {
-        guard !videoOutput.isRecording else { return }
+        guard !isRecording else { return }
         let tempDir = FileManager.default.temporaryDirectory
-        let filename = "video_\(UUID().uuidString).mov"
-        let url = tempDir.appendingPathComponent(filename)
-        recordingDelegate = VideoRecordingDelegate { [weak self] url in
-            guard let self = self, let url = url else { return }
-            DispatchQueue.main.async {
-                self.isRecording = false
-                self.durationTimer?.invalidate()
-                self.durationTimer = nil
-                self.recordingStartDate = nil
-                if FileManager.default.fileExists(atPath: url.path) {
-                    self.videoURL = url
-                    self.saveVideoToLibrary(url)
-                    self.showVideoPlayer = true
-                }
-            }
+        let url = tempDir.appendingPathComponent("video_\(UUID().uuidString).mov")
+        do {
+            writer = try AVAssetWriter(outputURL: url, fileType: .mov)
+        } catch {
+            print("Writer error: \(error)")
+            return
         }
-        videoOutput.startRecording(to: url, recordingDelegate: recordingDelegate!)
+        let settings: [String: Any] = [
+            AVVideoCodecKey: AVVideoCodecType.hevc,
+            AVVideoQualityKey: AVVideoQualityKey.high
+        ]
+        let input = AVAssetWriterInput(mediaType: .video, outputSettings: settings)
+        input.expectsMediaTimestampsInRealTime = false
+        writerInput = input
+        writer?.add(input)
+        writer?.startWriting()
+        writerInput?.isReadyForMoreMediaData = true
         videoURL = url
         isRecording = true
         videoDuration = 0
@@ -121,24 +151,88 @@ class CameraModel: NSObject, ObservableObject {
     }
 
     func stopRecording() {
-        guard videoOutput.isRecording else { return }
-        videoOutput.stopRecording()
+        guard isRecording else { return }
         isRecording = false
-    }
-
-    private func saveVideoToLibrary(_ url: URL) {
-        PHPhotoLibrary.requestAuthorization { status in
-            guard status == .authorized || status == .limited else { return }
-            PHPhotoLibrary.shared().performChanges({
-                PHAssetChangeRequest.creationRequestForAssetFromVideo(atFileURL: url)
-            }) { _, error in
-                if let error = error { print("Video save error: \(error)") }
+        durationTimer?.invalidate()
+        durationTimer = nil
+        writeQueue.async { [weak self] in
+            guard let self = self else { return }
+            self.writerInput?.markFinished()
+            self.writer?.finishWriting { [weak self] in
+                DispatchQueue.main.async {
+                    guard let self = self else { return }
+                    if let url = self.videoURL, FileManager.default.fileExists(atPath: url.path) {
+                        self.saveVideoToLibrary(url)
+                    }
+                    self.writer = nil
+                    self.writerInput = nil
+                }
             }
         }
     }
 
-    func cropToAspect(_ image: UIImage, aspect: CGFloat) -> UIImage {
-        // Normalize orientation to upright
+    func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
+        guard isRecording, let sampleBuffer = sampleBuffer else { return }
+        writeQueue.async { [weak self] in
+            guard let self = self else { return }
+            guard let writerInput = self.writerInput else { return }
+            guard writerInput.isReadyForMoreMediaData else { return }
+            guard let pixelBuffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
+            guard let cropped = self.cropToNineSix(pixelBuffer) else { return }
+            var formatDescription: CMVideoFormatDescription?
+            let status = CMVideoFormatDescriptionCreateForImageBuffer(
+                allocator: kCFAllocatorDefault,
+                imageBuffer: cropped,
+                formatDescriptionOut: &formatDescription,
+                blockBudget: nil,
+                encoderSpecificData: nil
+            )
+            guard status == noErr, let formatDescription = formatDescription else { return }
+            let pts = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
+            let duration = CMSampleBufferGetDuration(sampleBuffer)
+            guard let outBuffer = CMSampleBufferCreateReadyWithImageBuffer(
+                allocator: kCFAllocatorDefault,
+                imageBuffer: cropped,
+                formatDescription: formatDescription,
+                presentationTimeStamp: pts,
+                duration: duration
+            ) else { return }
+            if writerInput.isReadyForMoreMediaData {
+                writerInput.append(outBuffer)
+            } else {
+                self.pendingBuffer = outBuffer
+            }
+        }
+    }
+
+    private func cropToNineSix(_ source: CVPixelBuffer) -> CVPixelBuffer? {
+        let srcWidth = CVPixelBufferGetWidth(source)
+        let srcHeight = CVPixelBufferGetHeight(source)
+        let targetAspect = 9.0 / 16.0
+        var cropW = CGFloat(srcHeight) * targetAspect
+        var cropH = CGFloat(srcHeight)
+        if cropW > CGFloat(srcWidth) {
+            cropW = CGFloat(srcWidth)
+            cropH = CGFloat(srcWidth) * 16.0 / 9.0
+        }
+        if Int(cropW) % 2 != 0 { cropW += 1 }
+        if Int(cropH) % 2 != 0 { cropH += 1 }
+        let cropRect = CGRect(x: (CGFloat(srcWidth) - cropW) / 2, y: (CGFloat(srcHeight) - cropH) / 2, width: cropW, height: cropH)
+        let srcImage = CIImage(cvPixelBuffer: source)
+        let cropped = srcImage.cropped(to: cropRect)
+        let attrs: [String: Any] = [
+            kCVPixelBufferCGImageCompatibilityKey: true,
+            kCVPixelBufferCGBitmapContextCompatibilityKey: true,
+            kCVPixelBufferIOSurfacePropertiesKey: [:]
+        ]
+        var dst: CVPixelBuffer?
+        let status = CVPixelBufferCreate(kCFAllocatorDefault, Int(cropW), Int(cropH), kCVPixelFormatType_32BGRA, attrs as CFDictionary, &dst)
+        guard status == kCVReturnSuccess, let dst = dst else { return nil }
+        try? ciContext.render(cropped, to: dst, colorSpace: CGColorSpaceCreateDeviceRGB())
+        return dst
+    }
+
+    private func cropToAspect(_ image: UIImage, aspect: CGFloat) -> UIImage {
         let normalized = normalizeOrientation(image)
         guard let cgImage = normalized.cgImage else { return image }
         let width = CGFloat(cgImage.width)
@@ -190,6 +284,7 @@ class CameraModel: NSObject, ObservableObject {
             print("Focus error: \(error)")
         }
     }
+
     private func saveToLibrary(_ image: UIImage) {
         PHPhotoLibrary.requestAuthorization { status in
             guard status == .authorized || status == .limited else { return }
@@ -199,6 +294,17 @@ class CameraModel: NSObject, ObservableObject {
                 if let error = error {
                     print("Save error: \(error)")
                 }
+            }
+        }
+    }
+
+    private func saveVideoToLibrary(_ url: URL) {
+        PHPhotoLibrary.requestAuthorization { status in
+            guard status == .authorized || status == .limited else { return }
+            PHPhotoLibrary.shared().performChanges({
+                PHAssetChangeRequest.creationRequestForAssetFromVideo(atFileURL: url)
+            }) { _, error in
+                if let error = error { print("Video save error: \(error)") }
             }
         }
     }
@@ -218,17 +324,5 @@ class PhotoCaptureDelegate: NSObject, AVCapturePhotoCaptureDelegate {
             return
         }
         completion(image)
-    }
-}
-
-class VideoRecordingDelegate: NSObject, AVCaptureFileOutputRecordingDelegate {
-    let completion: (URL?) -> Void
-
-    init(completion: @escaping (URL?) -> Void) {
-        self.completion = completion
-    }
-
-    func fileOutput(_ output: AVCaptureFileOutput, didFinishRecordingTo outputFileURL: URL, from connections: [AVCaptureConnection], error: (any Error)?) {
-        completion(outputFileURL)
     }
 }
