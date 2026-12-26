@@ -345,8 +345,14 @@ class PhotoCaptureDelegate: NSObject, AVCapturePhotoCaptureDelegate {
             completion(nil)
             return
         }
+        // Normalize to upright pixels
+        UIGraphicsBeginImageContextWithOptions(image.size, false, image.scale)
+        image.draw(in: CGRect(origin: .zero, size: image.size))
+        let upright = UIGraphicsGetImageFromCurrentImageContext()
+        UIGraphicsEndImageContext()
+        let src = upright ?? image
         let targetAspect: CGFloat = 9.0 / 16.0
-        let size = image.size
+        let size = src.size
         let currentAspect = size.width / size.height
         var cropRect = CGRect(origin: .zero, size: size)
         if currentAspect > targetAspect {
@@ -358,11 +364,10 @@ class PhotoCaptureDelegate: NSObject, AVCapturePhotoCaptureDelegate {
             cropRect.origin.y = (size.height - newHeight) / 2
             cropRect.size.height = newHeight
         }
-        if let cgImage = image.cgImage?.cropping(to: cropRect) {
-            let cropped = UIImage(cgImage: cgImage, scale: image.scale, orientation: image.imageOrientation)
-            completion(cropped)
+        if let cg = src.cgImage?.cropping(to: cropRect) {
+            completion(UIImage(cgImage: cg, scale: src.scale, orientation: .up))
         } else {
-            completion(image)
+            completion(src)
         }
     }
 }
