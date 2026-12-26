@@ -145,10 +145,6 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
         writerInput = input
         writer?.add(input)
         writer?.startWriting()
-        let input = AVAssetWriterInput(mediaType: .video, outputSettings: settings)
-        writerInput = input
-        writer?.add(input)
-        writer?.startWriting()
         videoURL = url
         isRecording = true
         videoDuration = 0
