@@ -20,6 +20,10 @@ jobs:
 
       - name: Print Xcode environment
         run: |
+          echo "=== Xcode apps ==="
+          ls -d /Applications/Xcode*.app || true
+          echo "=== Runtimes ==="
+          xcrun simctl list runtimes || true
           echo "=== Xcode select ==="
           xcode-select -p
           echo "=== Xcode version ==="
@@ -35,9 +39,11 @@ jobs:
           xcodebuild -project photons.xcodeproj \
             -scheme photons \
             -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
             -configuration Release \
             -derivedDataPath /tmp/dd \
             -IDEBuildOperationMaxNumberOfConcurrentCompileTasks=2 \
+            SWIFT_ENABLE_EXPLICIT_MODULES=NO \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO
 
