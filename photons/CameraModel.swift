@@ -49,7 +49,7 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
 
     private func setupSession() {
         session.beginConfiguration()
-        session.sessionPreset = .photo
+        session.sessionPreset = .inputPriority
 
         guard let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back) else { return }
 
@@ -90,7 +90,7 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
 
     private func configureVideoFormat(device: AVCaptureDevice) {
         let formats = device.formats
-        let fourK = formats.filter { formatDimensions($0).width >= 3840 }
+        let fourK = formats.filter { formatDimensions($0).width <= 1920 }
         let pool = fourK.isEmpty ? formats : fourK
         let best = pool.max(by: { a, b in
             let da = formatDimensions(a)
@@ -149,11 +149,19 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
                 DispatchQueue.main.async { self.isRecording = false }
                 return
             }
-            let settings: [String: Any] = [AVVideoCodecKey: AVVideoCodecType.hevc]
+            let settings: [String: Any]? = nil
             let input = AVAssetWriterInput(mediaType: .video, outputSettings: settings)
             input.expectsMediaDataInRealTime = true
             self.writerInput = input
-            self.writer?.add(input)
+            if self.writer?.canAdd(input) == true {
+                self.writer?.add(input)
+            } else {
+                print("Cannot add input")
+                self.writer = nil
+                self.writerInput = nil
+                DispatchQueue.main.async { self.isRecording = false }
+                return
+            }
             if !(self.writer?.startWriting() ?? false) {
                 print("startWriting failed: \(self.writer?.error?.localizedDescription ?? "unknown")")
                 self.writer = nil
@@ -191,10 +199,11 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
             guard self.writer?.status == .writing else { return }
             guard let writerInput = self.writerInput, writerInput.isReadyForMoreMediaData else { return }
             let pts = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
-            if !sessionStarted {
-                writer?.startSession(atSourceTime: pts)
-                sessionStarted = true
+            if !self.sessionStarted {
+                self.writer?.startSession(atSourceTime: pts)
+                self.sessionStarted = true
             }
+            guard self.writer?.status == .writing else { return }
             writerInput.append(sampleBuffer)
         }
         writeQueue.async(execute: workItem)
