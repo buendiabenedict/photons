@@ -178,7 +178,6 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
                 }
             }
         }
-    }
         }
     }
 
@@ -315,7 +314,6 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
             }
         }
     }
-}
 
 class PhotoCaptureDelegate: NSObject, AVCapturePhotoCaptureDelegate {
     let completion: (UIImage?) -> Void
