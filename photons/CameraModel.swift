@@ -89,8 +89,8 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
         let formats = device.formats
         let candidates = formats.filter { format in
             let dims = CMVideoFormatDescriptionGetDimensions(format.formatDescription)
-            let supports60 = format.videoSupportedFrameRateRanges.contains { $0.maxFrameRate >= 60 }
-            return dims.width >= 3840 && supports60
+            let supports30 = format.videoSupportedFrameRateRanges.contains { $0.maxFrameRate >= 30 }
+            return dims.width >= 3840 && supports30
         }
         let pool = candidates.isEmpty ? formats : candidates
         let best = pool.max(by: { a, b in
@@ -109,8 +109,8 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
         do {
             try device.lockForConfiguration()
             device.activeFormat = best
-            device.activeVideoMinFrameDuration = CMTime(value: 1, timescale: 60)
-            device.activeVideoMaxFrameDuration = CMTime(value: 1, timescale: 60)
+            device.activeVideoMinFrameDuration = CMTime(value: 1, timescale: 30)
+            device.activeVideoMaxFrameDuration = CMTime(value: 1, timescale: 30)
             device.unlockForConfiguration()
         } catch {
             print("Format error: \(error)")
@@ -174,8 +174,8 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
                 AVVideoWidthKey: evenWidth,
                 AVVideoHeightKey: evenHeight,
                 AVVideoCompressionPropertiesKey: [
-                    AVVideoAverageBitRateKey: 40_000_000,
-                    AVVideoExpectedSourceFrameRateKey: 60
+                    AVVideoAverageBitRateKey: 30_000_000,
+                    AVVideoExpectedSourceFrameRateKey: 30
                 ]
             ]
             let input = AVAssetWriterInput(mediaType: .video, outputSettings: settings)
@@ -306,3 +306,4 @@ class PhotoCaptureDelegate: NSObject, AVCapturePhotoCaptureDelegate {
         completion(image)
     }
 }
+
