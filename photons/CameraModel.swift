@@ -2,7 +2,7 @@ import AVFoundation
 import Photos
 import UIKit
 
-class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBufferDelegate {
+class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBufferDelegate, AVCaptureAudioDataOutputSampleBufferDelegate {
     @Published var isRecording = false
     @Published var videoURL: URL?
     @Published var videoDuration: Double = 0
@@ -11,6 +11,8 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
     let session = AVCaptureSession()
     var output = AVCapturePhotoOutput()
     var videoOutput = AVCaptureVideoDataOutput()
+    var audioOutput = AVCaptureAudioDataOutput()
+    var audioWriterInput: AVAssetWriterInput?
     var preview: AVCaptureVideoPreviewLayer?
 
     private var photoDelegate: PhotoCaptureDelegate?
@@ -36,6 +38,7 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
     }
 
     private func checkPermission(completion: @escaping (Bool) -> Void) {
+        AVCaptureDevice.requestAccess(for: .audio) { _ in }
         switch AVCaptureDevice.authorizationStatus(for: .video) {
         case .authorized:
             completion(true)
@@ -61,6 +64,15 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
 
         if session.canAddOutput(output) { session.addOutput(output) }
         if session.canAddOutput(videoOutput) { session.addOutput(videoOutput) }
+        if let audioDevice = AVCaptureDevice.default(for: .audio) {
+            do {
+                let audioInput = try AVCaptureDeviceInput(device: audioDevice)
+                if session.canAddInput(audioInput) { session.addInput(audioInput) }
+            } catch {
+                print("Audio input error: \(error)")
+            }
+        }
+        if session.canAddOutput(audioOutput) { session.addOutput(audioOutput) }
 
         if let connection = output.connection(with: .video) {
             connection.videoOrientation = .portrait
@@ -74,6 +86,8 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
         configureVideoFormat(device: device)
 
         videoOutput.setSampleBufferDelegate(self, queue: videoQueue)
+
+        audioOutput.setSampleBufferDelegate(self, queue: DispatchQueue(label: "camera.audio.capture"))
 
         session.commitConfiguration()
 
@@ -181,6 +195,18 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
             let input = AVAssetWriterInput(mediaType: .video, outputSettings: settings)
             input.expectsMediaDataInRealTime = true
             self.writerInput = input
+            let audioSettings: [String: Any] = [
+                AVFormatIDKey: Int(kAudioFormatMPEG4AAC),
+                AVSampleRateKey: 44100,
+                AVNumberOfChannelsKey: 1,
+                AVEncoderBitRateKey: 128000
+            ]
+            let audioInput = AVAssetWriterInput(mediaType: .audio, outputSettings: audioSettings)
+            audioInput.expectsMediaDataInRealTime = true
+            self.audioWriterInput = audioInput
+            if self.writer?.canAdd(audioInput) == true {
+                self.writer?.add(audioInput)
+            }
             if self.writer?.canAdd(input) == true {
                 self.writer?.add(input)
             } else {
@@ -209,6 +235,7 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
             self.lastPTS = .invalid
             self.droppedFrameCount = 0
             self.writerInput?.markAsFinished()
+            self.audioWriterInput?.markAsFinished()
             self.writer?.finishWriting { [weak self] in
                 DispatchQueue.main.async {
                     guard let self = self else { return }
@@ -217,6 +244,7 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
                     }
                     self.writer = nil
                     self.writerInput = nil
+                    self.audioWriterInput = nil
                     self.sessionStarted = false
                 }
             }
@@ -224,6 +252,18 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
     }
 
     func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
+        if output === videoOutput {
+            handleVideoSample(sampleBuffer)
+            return
+        }
+        if output === audioOutput {
+            guard isRecording, let writer = writer, writer.status == .writing, let audioInput = audioWriterInput, audioInput.isReadyForMoreMediaData else { return }
+            audioInput.append(sampleBuffer)
+            return
+        }
+    }
+
+    func handleVideoSample(_ sampleBuffer: CMSampleBuffer) {
         guard isRecording, writer?.status == .writing else { return }
         let workItem = DispatchWorkItem { [weak self] in
             guard let self = self else { return }
