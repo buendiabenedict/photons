@@ -164,7 +164,7 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
                 height = 1080
             }
             let isPortrait = self.videoOutput.connection(with: .video)?.videoOrientation == .portrait
-            if isPortrait && width < height {
+            if isPortrait && width > height {
                 swap(&width, &height)
             }
             let evenWidth = max(2, (width / 2) * 2)
@@ -306,6 +306,7 @@ class PhotoCaptureDelegate: NSObject, AVCapturePhotoCaptureDelegate {
         completion(image)
     }
 }
+
 
 
 
