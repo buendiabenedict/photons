@@ -63,6 +63,7 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
         }
 
         if session.canAddOutput(output) { session.addOutput(output) }
+        output.isHighResolutionCaptureEnabled = true
         if session.canAddOutput(videoOutput) { session.addOutput(videoOutput) }
         if let audioDevice = AVCaptureDevice.default(for: .audio) {
             do {
@@ -133,6 +134,7 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
 
     func capturePhoto() {
         let settings = AVCapturePhotoSettings()
+        settings.isHighResolutionPhotoEnabled = true
         photoDelegate = PhotoCaptureDelegate { [weak self] image in
             guard let image = image else { return }
             DispatchQueue.main.async {
