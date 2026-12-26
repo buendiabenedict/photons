@@ -19,6 +19,8 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
     private var writer: AVAssetWriter?
     private var writerInput: AVAssetWriterInput?
     private var sessionStarted = false
+    private var lastPTS: CMTime = .invalid
+    private var droppedFrameCount = 0
     private var writeQueue = DispatchQueue(label: "camera.video.write")
     private var videoQueue = DispatchQueue(label: "camera.video.capture")
 
@@ -142,6 +144,8 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
         }
         writeQueue.async { [weak self] in
             guard let self = self else { return }
+            self.lastPTS = .invalid
+            self.droppedFrameCount = 0
             do {
                 self.writer = try AVAssetWriter(outputURL: url, fileType: .mov)
             } catch {
@@ -149,7 +153,32 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
                 DispatchQueue.main.async { self.isRecording = false }
                 return
             }
-            let input = AVAssetWriterInput(mediaType: .video, outputSettings: nil)
+            let width: Int
+            let height: Int
+            if let device = (self.session.inputs.first as? AVCaptureDeviceInput)?.device {
+                let dims = CMVideoFormatDescriptionGetDimensions(device.activeFormat.formatDescription)
+                width = Int(dims.width)
+                height = Int(dims.height)
+            } else {
+                width = 1920
+                height = 1080
+            }
+            let isPortrait = self.videoOutput.connection(with: .video)?.videoOrientation == .portrait
+            if isPortrait && width < height {
+                swap(&width, &height)
+            }
+            let evenWidth = max(2, (width / 2) * 2)
+            let evenHeight = max(2, (height / 2) * 2)
+            let settings: [String: Any] = [
+                AVVideoCodecKey: AVVideoCodecType.hevc,
+                AVVideoWidthKey: evenWidth,
+                AVVideoHeightKey: evenHeight,
+                AVVideoCompressionPropertiesKey: [
+                    AVVideoAverageBitRateKey: 40_000_000,
+                    AVVideoExpectedSourceFrameRateKey: 60
+                ]
+            ]
+            let input = AVAssetWriterInput(mediaType: .video, outputSettings: settings)
             input.expectsMediaDataInRealTime = true
             self.writerInput = input
             if self.writer?.canAdd(input) == true {
@@ -177,6 +206,8 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
         durationTimer = nil
         writeQueue.async { [weak self] in
             guard let self = self else { return }
+            self.lastPTS = .invalid
+            self.droppedFrameCount = 0
             self.writerInput?.markAsFinished()
             self.writer?.finishWriting { [weak self] in
                 DispatchQueue.main.async {
@@ -197,8 +228,15 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
         let workItem = DispatchWorkItem { [weak self] in
             guard let self = self else { return }
             guard self.writer?.status == .writing else { return }
-            guard let writerInput = self.writerInput, writerInput.isReadyForMoreMediaData else { return }
+            guard let writerInput = self.writerInput else { return }
+            if !writerInput.isReadyForMoreMediaData {
+                self.droppedFrameCount += 1
+                print("Backpressure: droppedFrameCount=\(self.droppedFrameCount)")
+                return
+            }
             let pts = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
+            if CMTimeCompare(pts, self.lastPTS) <= 0 { return }
+            self.lastPTS = pts
             if !self.sessionStarted {
                 self.writer?.startSession(atSourceTime: pts)
                 self.sessionStarted = true
