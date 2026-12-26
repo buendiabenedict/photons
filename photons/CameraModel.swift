@@ -345,7 +345,25 @@ class PhotoCaptureDelegate: NSObject, AVCapturePhotoCaptureDelegate {
             completion(nil)
             return
         }
-        completion(image)
+        let targetAspect: CGFloat = 9.0 / 16.0
+        let size = image.size
+        let currentAspect = size.width / size.height
+        var cropRect = CGRect(origin: .zero, size: size)
+        if currentAspect > targetAspect {
+            let newWidth = size.height * targetAspect
+            cropRect.origin.x = (size.width - newWidth) / 2
+            cropRect.size.width = newWidth
+        } else if currentAspect < targetAspect {
+            let newHeight = size.width / targetAspect
+            cropRect.origin.y = (size.height - newHeight) / 2
+            cropRect.size.height = newHeight
+        }
+        if let cgImage = image.cgImage?.cropping(to: cropRect) {
+            let cropped = UIImage(cgImage: cgImage, scale: image.scale, orientation: image.imageOrientation)
+            completion(cropped)
+        } else {
+            completion(image)
+        }
     }
 }
 
