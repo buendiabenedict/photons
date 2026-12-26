@@ -8,6 +8,8 @@ struct ContentView: View {
 
     private let reticleRadius: CGFloat = 22
 
+    @State private var isVideoMode = false
+
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
@@ -30,6 +32,22 @@ struct ContentView: View {
                     Color.white
                         .opacity(flashOpacity)
                         .allowsHitTesting(false)
+
+                    if camera.isRecording {
+                        HStack(spacing: 8) {
+                            Circle()
+                                .fill(Color.red)
+                                .frame(width: 10, height: 10)
+                            Text(String(format: "%d:%02d", Int(camera.videoDuration) / 60, Int(camera.videoDuration) % 60))
+                                .font(.caption.bold())
+                                .foregroundColor(.white)
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .background(.black.opacity(0.6))
+                        .clipShape(Capsule())
+                        .padding(.top, 12)
+                    }
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 20))
                 .overlay(
@@ -43,20 +61,45 @@ struct ContentView: View {
 
                 Spacer(minLength: 8)
 
-                Button(action: {
-                    withAnimation(.easeIn(duration: 0.1)) { flashOpacity = 0.8 }
-                    camera.capturePhoto()
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-                        withAnimation(.easeOut(duration: 0.2)) { flashOpacity = 0 }
+                HStack(spacing: 24) {
+                    Button(action: { isVideoMode.toggle() }) {
+                        Image(systemName: isVideoMode ? "camera" : "video")
+                            .font(.system(size: 22))
+                            .foregroundColor(.white)
+                            .padding(10)
+                            .background(.ultraThinMaterial)
+                            .clipShape(Circle())
                     }
-                }) {
-                    ZStack {
-                        Circle()
-                            .stroke(Color.white, lineWidth: 4)
-                            .frame(width: 72, height: 72)
-                        Circle()
-                            .fill(Color.white)
-                            .frame(width: 60, height: 60)
+
+                    Button(action: {
+                        if isVideoMode {
+                            if camera.isRecording {
+                                camera.stopRecording()
+                            } else {
+                                camera.startRecording()
+                            }
+                        } else {
+                            withAnimation(.easeIn(duration: 0.1)) { flashOpacity = 0.8 }
+                            camera.capturePhoto()
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+                                withAnimation(.easeOut(duration: 0.2)) { flashOpacity = 0 }
+                            }
+                        }
+                    }) {
+                        ZStack {
+                            Circle()
+                                .stroke(Color.white, lineWidth: 4)
+                                .frame(width: 72, height: 72)
+                            if isVideoMode {
+                                Circle()
+                                    .fill(camera.isRecording ? Color.red : Color.white)
+                                    .frame(width: 60, height: 60)
+                            } else {
+                                Circle()
+                                    .fill(Color.white)
+                                    .frame(width: 60, height: 60)
+                            }
+                        }
                     }
                 }
                 .padding(.bottom, 28)
@@ -65,7 +108,13 @@ struct ContentView: View {
         .onAppear { camera.start() }
         .onDisappear {
             focusDismissWorkItem?.cancel()
+            if camera.isRecording { camera.stopRecording() }
             camera.stop()
+        }
+        .sheet(isPresented: Binding(get: { camera.showVideoPlayer }, set: { camera.showVideoPlayer = $0 })) {
+            if let url = camera.videoURL {
+                VideoPlayerView(videoURL: url)
+            }
         }
     }
 

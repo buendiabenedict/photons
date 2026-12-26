@@ -1,14 +1,25 @@
 import SwiftUI
 import AVFoundation
 import Photos
+import AVKit
 
 class CameraModel: NSObject, ObservableObject {
     @Published var session = AVCaptureSession()
     @Published var output = AVCapturePhotoOutput()
+    @Published var videoOutput = AVCaptureMovieFileOutput()
     @Published var preview: AVCaptureVideoPreviewLayer?
     @Published var capturedImage: UIImage?
+    @Published var isRecording = false
+    @Published var videoURL: URL?
+    @Published var videoDuration: Double = 0
+    @Published var showVideoPlayer = false
 
     private var photoDelegate: PhotoCaptureDelegate?
+    private var durationTimer: Timer?
+
+    var isVideoOutputSetup: Bool {
+        session.canSetActiveVideoFormat(nil) == false || videoOutput.isRecording == false
+    }
 
     func start() {
         checkPermission { [weak self] granted in
@@ -49,8 +60,16 @@ class CameraModel: NSObject, ObservableObject {
 
         if session.canAddOutput(output) { session.addOutput(output) }
 
+        if session.canAddOutput(videoOutput) { session.addOutput(videoOutput) }
+
         if let connection = output.connection(with: .video) {
             connection.videoOrientation = .portrait
+        }
+
+        if let videoConnection = videoOutput.connection(with: .video) {
+            if videoConnection.isVideoOrientationSupported {
+                videoConnection.videoOrientation = .portrait
+            }
         }
 
         session.commitConfiguration()
@@ -73,7 +92,50 @@ class CameraModel: NSObject, ObservableObject {
         output.capturePhoto(with: settings, delegate: photoDelegate!)
     }
 
-    private func cropToAspect(_ image: UIImage, aspect: CGFloat) -> UIImage {
+    private     func startRecording() {
+        guard !videoOutput.isRecording else { return }
+        let tempDir = FileManager.default.temporaryDirectory
+        let filename = "video_\(UUID().uuidString).mov"
+        let url = tempDir.appendingPathComponent(filename)
+        if videoOutput.canRecord() {
+            videoOutput.startRecording(to: url)
+            videoURL = url
+            isRecording = true
+            videoDuration = 0
+            durationTimer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
+                self?.videoDuration = self?.videoOutput.minutableDuration ?? 0
+            }
+        }
+    }
+
+    func stopRecording() {
+        guard videoOutput.isRecording else { return }
+        videoOutput.stopRecording { [weak self] _, error in
+            guard let self = self else { return }
+            DispatchQueue.main.async {
+                self.isRecording = false
+                self.durationTimer?.invalidate()
+                self.durationTimer = nil
+                if let url = self.videoURL, FileManager.default.fileExists(atPath: url.path) {
+                    self.saveVideoToLibrary(url)
+                    self.showVideoPlayer = true
+                }
+            }
+        }
+    }
+
+    private func saveVideoToLibrary(_ url: URL) {
+        PHPhotoLibrary.requestAuthorization { status in
+            guard status == .authorized || status == .limited else { return }
+            PHPhotoLibrary.shared().performChanges({
+                PHAssetChangeRequest.creationRequestForAssetFromVideo(atURL: url)
+            }) { _, error in
+                if let error = error { print("Video save error: \(error)") }
+            }
+        }
+    }
+
+    func cropToAspect(_ image: UIImage, aspect: CGFloat) -> UIImage {
         // Normalize orientation to upright
         let normalized = normalizeOrientation(image)
         guard let cgImage = normalized.cgImage else { return image }
