@@ -90,7 +90,7 @@ class CameraModel: NSObject, ObservableObject {
         }
     }
 
-    private func configureVideoFormat(connection: AVCaptureVideoDataOutputVideoConnection, device: AVCaptureDevice) {
+    private func configureVideoFormat(connection: AVCaptureConnection, device: AVCaptureDevice) {
         let formats = device.formats
         let fourK = formats.filter { $0.videoDimensions.width >= 3840 }
         let pool = fourK.isEmpty ? formats : fourK
