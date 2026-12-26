@@ -191,14 +191,16 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
             )
             guard status == noErr, let formatDescription = formatDescription else { return }
             let pts = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
-            let duration = CMSampleBufferGetDuration(sampleBuffer)
-            guard let outBuffer = CMSampleBufferCreateReadyWithImageBuffer(
+            var timing = CMSampleTimingInfo(duration: duration, presentationTimeStamp: pts, decodeTimeStamp: .invalid)
+            var outBuffer: CMSampleBuffer?
+            let sbStatus = CMSampleBufferCreateReadyWithImageBuffer(
                 allocator: kCFAllocatorDefault,
                 imageBuffer: cropped,
                 formatDescription: formatDescription,
-                presentationTimeStamp: pts,
-                duration: duration
-            ) else { return }
+                sampleTiming: &timing,
+                sampleBufferOut: &outBuffer
+            )
+            guard sbStatus == noErr, let outBuffer = outBuffer else { return }
             writerInput.append(outBuffer)
         }
         writeQueue.async(execute: workItem)
