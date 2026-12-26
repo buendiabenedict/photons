@@ -153,8 +153,8 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
                 DispatchQueue.main.async { self.isRecording = false }
                 return
             }
-            let width: Int
-            let height: Int
+            var width: Int
+            var height: Int
             if let device = (self.session.inputs.first as? AVCaptureDeviceInput)?.device {
                 let dims = CMVideoFormatDescriptionGetDimensions(device.activeFormat.formatDescription)
                 width = Int(dims.width)
