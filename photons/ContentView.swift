@@ -104,6 +104,18 @@ struct ContentView: View {
                             .animation(.easeInOut(duration: 0.2), value: isVideoMode)
                     }
 
+                    if isVideoMode {
+                        Button(action: { camera.toggleTimeLapse() }) {
+                            Text(camera.isTimeLapseMode ? "TL" : "Live")
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundColor(.white)
+                                .padding(10)
+                                .background(.ultraThinMaterial)
+                                .clipShape(Circle())
+                        }
+                        .animation(.easeInOut(duration: 0.2), value: camera.isTimeLapseMode)
+                    }
+
                     Button(action: {
                         if isVideoMode {
                             if camera.isRecording {
