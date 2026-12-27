@@ -8,7 +8,9 @@ struct ContentView: View {
 
     private let reticleRadius: CGFloat = 22
 
-    @State private var isVideoMode = false
+    @State private var captureMode = 0 // 0 photo, 1 video, 2 timelapse
+    private var isVideoMode: Bool { captureMode != 0 }
+    private var isTimeLapseMode: Bool { captureMode == 2 }
 
     var body: some View {
         ZStack {
@@ -90,30 +92,19 @@ struct ContentView: View {
 
                 HStack(spacing: 24) {
                     Button(action: {
-                        isVideoMode.toggle()
+                        captureMode = (captureMode + 1) % 3
+                        camera.isTimeLapseMode = isTimeLapseMode
                         if isVideoMode && camera.flashMode == 2 {
                             camera.setFlashMode(0, video: true)
                         }
                     }) {
-                        Image(systemName: isVideoMode ? "video" : "camera")
+                        Image(systemName: captureMode == 0 ? "camera" : (captureMode == 1 ? "video" : "timelapse"))
                             .font(.system(size: 22))
                             .foregroundColor(.white)
                             .padding(10)
                             .background(.ultraThinMaterial)
                             .clipShape(Circle())
-                            .animation(.easeInOut(duration: 0.2), value: isVideoMode)
-                    }
-
-                    if isVideoMode {
-                        Button(action: { camera.toggleTimeLapse() }) {
-                            Text(camera.isTimeLapseMode ? "TL" : "Live")
-                                .font(.system(size: 14, weight: .semibold))
-                                .foregroundColor(.white)
-                                .padding(10)
-                                .background(.ultraThinMaterial)
-                                .clipShape(Circle())
-                        }
-                        .animation(.easeInOut(duration: 0.2), value: camera.isTimeLapseMode)
+                            .animation(.easeInOut(duration: 0.2), value: captureMode)
                     }
 
                     Button(action: {
