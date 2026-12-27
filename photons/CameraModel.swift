@@ -390,6 +390,9 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
         } catch {
             print("Quality error: \(error)")
         }
+        if let videoConnection = videoOutput.connection(with: .video) {
+            videoConnection.preferredVideoStabilizationMode = (q == "1080p") ? .standard : .off
+        }
     }
 
     func setStabilization(_ enabled: Bool) {
