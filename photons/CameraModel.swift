@@ -305,10 +305,6 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
             guard let self = self else { return }
             guard self.writer?.status == .writing else { return }
             guard let writerInput = self.writerInput else { return }
-            if self.isTimeLapseMode {
-                self.timeLapseFrameCounter += 1
-                if self.timeLapseFrameCounter % 30 != 0 { return }
-            }
             if !writerInput.isReadyForMoreMediaData {
                 self.droppedFrameCount += 1
                 print("Backpressure: droppedFrameCount=\(self.droppedFrameCount)")
