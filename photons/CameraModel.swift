@@ -150,6 +150,8 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
     }
 
     func capturePhoto() {
+        let generator = UIImpactFeedbackGenerator(style: .medium)
+        generator.impactOccurred()
         let settings = AVCapturePhotoSettings()
         settings.isHighResolutionPhotoEnabled = true
         switch flashMode {
@@ -169,6 +171,8 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
 
     func startRecording() {
         guard !isRecording else { return }
+        let generator = UIImpactFeedbackGenerator(style: .heavy)
+        generator.impactOccurred()
         let tempDir = FileManager.default.temporaryDirectory
         let url = tempDir.appendingPathComponent("video_\(UUID().uuidString).mov")
         videoURL = url
@@ -252,6 +256,8 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
 
     func stopRecording() {
         guard isRecording else { return }
+        let generator = UIImpactFeedbackGenerator(style: .heavy)
+        generator.impactOccurred()
         isRecording = false
         durationTimer?.invalidate()
         durationTimer = nil
