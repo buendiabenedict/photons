@@ -10,6 +10,8 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
     @Published var capturedImage: UIImage?
     @Published var zoomFactor: CGFloat = 1.0
     @Published var videoQuality: String = "4K"
+    @Published var stabilizationEnabled: Bool = true
+    @Published var isTimeLapseMode: Bool = false
 
     let session = AVCaptureSession()
     var output = AVCapturePhotoOutput()
@@ -27,6 +29,7 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
     private var sessionStarted = false
     private var lastPTS: CMTime = .invalid
     private var droppedFrameCount = 0
+    private var timeLapseFrameCounter = 0
     private var writeQueue = DispatchQueue(label: "camera.video.write")
     private var videoQueue = DispatchQueue(label: "camera.video.capture")
 
@@ -87,6 +90,7 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
             if videoConnection.isVideoOrientationSupported {
                 videoConnection.videoOrientation = .portrait
             }
+            videoConnection.preferredVideoStabilizationMode = stabilizationEnabled ? .cinematic : .off
         }
         configureVideoFormat(device: device)
         applyVideoQuality(videoQuality)
@@ -300,6 +304,10 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
             guard let self = self else { return }
             guard self.writer?.status == .writing else { return }
             guard let writerInput = self.writerInput else { return }
+            if self.isTimeLapseMode {
+                self.timeLapseFrameCounter += 1
+                if self.timeLapseFrameCounter % 30 != 0 { return }
+            }
             if !writerInput.isReadyForMoreMediaData {
                 self.droppedFrameCount += 1
                 print("Backpressure: droppedFrameCount=\(self.droppedFrameCount)")
@@ -388,6 +396,18 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
         } catch {
             print("Quality error: \(error)")
         }
+    }
+
+    func setStabilization(_ enabled: Bool) {
+        stabilizationEnabled = enabled
+        if let videoConnection = videoOutput.connection(with: .video) {
+            videoConnection.preferredVideoStabilizationMode = enabled ? .cinematic : .off
+        }
+    }
+
+    func toggleTimeLapse() {
+        isTimeLapseMode.toggle()
+        timeLapseFrameCounter = 0
     }
 
     func focus(at point: CGPoint, in viewSize: CGSize) {

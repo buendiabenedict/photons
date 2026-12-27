@@ -38,6 +38,18 @@ struct ContentView: View {
                         Spacer()
 
                         Button(action: {
+                            camera.setStabilization(!camera.stabilizationEnabled)
+                        }) {
+                            Image(systemName: camera.stabilizationEnabled ? "video.fill" : "video.slash")
+                                .font(.system(size: 20))
+                                .foregroundColor(.white)
+                                .padding(10)
+                                .background(.ultraThinMaterial)
+                                .clipShape(Circle())
+                        }
+                        .animation(.easeInOut(duration: 0.2), value: camera.stabilizationEnabled)
+
+                        Button(action: {
                             camera.setVideoQuality(camera.videoQuality == "4K" ? "1080p" : "4K")
                         }) {
                             Text(camera.videoQuality)
@@ -90,18 +102,6 @@ struct ContentView: View {
                             .background(.ultraThinMaterial)
                             .clipShape(Circle())
                             .animation(.easeInOut(duration: 0.2), value: isVideoMode)
-                    }
-
-                    Button(action: {
-                        camera.setZoom(camera.zoomFactor > 1.5 ? 1.0 : 2.0)
-                    }) {
-                        Text(camera.zoomFactor > 1.5 ? "2x" : "1x")
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundColor(.white)
-                            .padding(10)
-                            .background(.ultraThinMaterial)
-                            .clipShape(Circle())
-                            .animation(.easeInOut(duration: 0.2), value: camera.zoomFactor)
                     }
 
                     Button(action: {
