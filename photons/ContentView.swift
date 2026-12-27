@@ -73,6 +73,17 @@ struct ContentView: View {
                     }
 
                     Button(action: {
+                        camera.setZoom(camera.zoomFactor > 1.5 ? 1.0 : 2.0)
+                    }) {
+                        Text(camera.zoomFactor > 1.5 ? "2x" : "1x")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundColor(.white)
+                            .padding(10)
+                            .background(.ultraThinMaterial)
+                            .clipShape(Circle())
+                    }
+
+                    Button(action: {
                         if isVideoMode {
                             if camera.isRecording {
                                 camera.stopRecording()

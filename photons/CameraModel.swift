@@ -8,6 +8,7 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
     @Published var videoURL: URL?
     @Published var videoDuration: Double = 0
     @Published var capturedImage: UIImage?
+    @Published var zoomFactor: CGFloat = 1.0
 
     let session = AVCaptureSession()
     var output = AVCapturePhotoOutput()
@@ -55,7 +56,8 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
         session.beginConfiguration()
         session.sessionPreset = .inputPriority
 
-        guard let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back) else { return }
+        guard let device = (AVCaptureDevice.default(.builtInDualCamera, for: .video, position: .back)
+            ?? AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back)) else { return }
 
         do {
             let input = try AVCaptureDeviceInput(device: device)
@@ -337,6 +339,19 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
             device.videoZoomFactor = clamped
             device.unlockForConfiguration()
         } catch { print("Zoom error: \(error)") }
+    }
+
+    func setZoom(_ factor: CGFloat) {
+        guard let device = (session.inputs.first as? AVCaptureDeviceInput)?.device else { return }
+        do {
+            try device.lockForConfiguration()
+            let clamped = min(max(factor, device.minAvailableVideoZoomFactor), device.maxAvailableVideoZoomFactor)
+            device.videoZoomFactor = clamped
+            device.unlockForConfiguration()
+            DispatchQueue.main.async { self.zoomFactor = clamped }
+        } catch {
+            print("Zoom error: \(error)")
+        }
     }
 
     func focus(at point: CGPoint, in viewSize: CGSize) {
