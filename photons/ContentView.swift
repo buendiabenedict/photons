@@ -8,9 +8,7 @@ struct ContentView: View {
 
     private let reticleRadius: CGFloat = 22
 
-    @State private var captureMode = 0 // 0 photo, 1 video, 2 timelapse
-    private var isVideoMode: Bool { captureMode != 0 }
-    private var isTimeLapseMode: Bool { captureMode == 2 }
+    @State private var isVideoMode = false
 
     var body: some View {
         ZStack {
@@ -89,19 +87,18 @@ struct ContentView: View {
 
                 HStack(spacing: 24) {
                     Button(action: {
-                        captureMode = (captureMode + 1) % 3
-                        camera.isTimeLapseMode = isTimeLapseMode
+                        isVideoMode.toggle()
                         if isVideoMode && camera.flashMode == 2 {
                             camera.setFlashMode(0, video: true)
                         }
                     }) {
-                        Image(systemName: captureMode == 0 ? "camera" : (captureMode == 1 ? "video" : "timelapse"))
+                        Image(systemName: isVideoMode ? "video" : "camera")
                             .font(.system(size: 22))
                             .foregroundColor(.white)
                             .padding(10)
                             .background(.ultraThinMaterial)
                             .clipShape(Circle())
-                            .animation(.easeInOut(duration: 0.2), value: captureMode)
+                            .animation(.easeInOut(duration: 0.2), value: isVideoMode)
                     }
 
                     Button(action: {

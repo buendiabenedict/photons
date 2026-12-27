@@ -11,7 +11,6 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
     @Published var zoomFactor: CGFloat = 1.0
     @Published var videoQuality: String = "4K"
     @Published var stabilizationEnabled: Bool = true
-    @Published var isTimeLapseMode: Bool = false
 
     let session = AVCaptureSession()
     var output = AVCapturePhotoOutput()
@@ -29,7 +28,6 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
     private var sessionStarted = false
     private var lastPTS: CMTime = .invalid
     private var droppedFrameCount = 0
-    private var timeLapseFrameCounter = 0
     private var writeQueue = DispatchQueue(label: "camera.video.write")
     private var videoQueue = DispatchQueue(label: "camera.video.capture")
 
@@ -181,7 +179,6 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
         let url = tempDir.appendingPathComponent("video_\(UUID().uuidString).mov")
         videoURL = url
         isRecording = true
-        timeLapseFrameCounter = 0
         applyVideoQuality(videoQuality)
         sessionStarted = false
         videoDuration = 0
@@ -223,7 +220,7 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
                 AVVideoHeightKey: evenHeight,
                 AVVideoCompressionPropertiesKey: [
                     AVVideoAverageBitRateKey: (self.videoQuality == "4K") ? 25_000_000 : 12_000_000,
-                    AVVideoExpectedSourceFrameRateKey: self.isTimeLapseMode ? 1 : 30
+                    AVVideoExpectedSourceFrameRateKey: 30
                 ]
             ]
             let input = AVAssetWriterInput(mediaType: .video, outputSettings: settings)
@@ -305,10 +302,6 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
             guard let self = self else { return }
             guard self.writer?.status == .writing else { return }
             guard let writerInput = self.writerInput else { return }
-            if self.isTimeLapseMode {
-                self.timeLapseFrameCounter += 1
-                if self.timeLapseFrameCounter % 30 != 0 { return }
-            }
             if !writerInput.isReadyForMoreMediaData {
                 self.droppedFrameCount += 1
                 print("Backpressure: droppedFrameCount=\(self.droppedFrameCount)")
@@ -407,11 +400,6 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
         if let videoConnection = videoOutput.connection(with: .video) {
             videoConnection.preferredVideoStabilizationMode = enabled ? .standard : .off
         }
-    }
-
-    func toggleTimeLapse() {
-        isTimeLapseMode.toggle()
-        timeLapseFrameCounter = 0
     }
 
     func focus(at point: CGPoint, in viewSize: CGSize) {
