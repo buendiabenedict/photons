@@ -181,6 +181,7 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
         let url = tempDir.appendingPathComponent("video_\(UUID().uuidString).mov")
         videoURL = url
         isRecording = true
+        timeLapseFrameCounter = 0
         applyVideoQuality(videoQuality)
         sessionStarted = false
         videoDuration = 0
