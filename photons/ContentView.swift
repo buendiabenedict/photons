@@ -56,6 +56,7 @@ struct ContentView: View {
                             .padding(10)
                             .background(.ultraThinMaterial)
                             .clipShape(Circle())
+                            .animation(.easeInOut(duration: 0.2), value: camera.flashMode)
                     }
 
                     Button(action: {
@@ -70,6 +71,7 @@ struct ContentView: View {
                             .padding(10)
                             .background(.ultraThinMaterial)
                             .clipShape(Circle())
+                            .animation(.easeInOut(duration: 0.2), value: isVideoMode)
                     }
 
                     Button(action: {
@@ -81,6 +83,7 @@ struct ContentView: View {
                             .padding(10)
                             .background(.ultraThinMaterial)
                             .clipShape(Circle())
+                            .animation(.easeInOut(duration: 0.2), value: camera.zoomFactor)
                     }
 
                     Button(action: {
@@ -113,6 +116,7 @@ struct ContentView: View {
                             }
                         }
                     }
+                    .animation(.easeInOut(duration: 0.2), value: camera.isRecording)
                 }
                 .padding(.bottom, 28)
             }
