@@ -44,7 +44,7 @@ struct ContentView: View {
                     .animation(.easeInOut(duration: 0.2), value: camera.stabilizationEnabled)
 
                     Button(action: { camera.setVideoQuality(camera.videoQuality == "4K" ? "1080p" : "4K") }) {
-                        Text(camera.videoQuality)
+                            Text(camera.videoQuality == "4K" ? "Q1" : "Q2")
                             .font(.system(size: 14, weight: .semibold))
                             .foregroundColor(.white)
                             .padding(10)
