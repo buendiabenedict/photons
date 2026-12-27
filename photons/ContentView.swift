@@ -21,6 +21,37 @@ struct ContentView: View {
                         showFocusReticle(at: point, in: size)
                     }
 
+                    HStack {
+                        Button(action: {
+                            let next = (camera.flashMode + 1) % (isVideoMode ? 2 : 3)
+                            camera.setFlashMode(next, video: isVideoMode)
+                        }) {
+                            Image(systemName: camera.flashMode == 0 ? "bolt.slash" : (camera.flashMode == 1 ? "bolt" : "bolt.badge.a"))
+                                .font(.system(size: 22))
+                                .foregroundColor(.white)
+                                .padding(10)
+                                .background(.ultraThinMaterial)
+                                .clipShape(Circle())
+                        }
+                        .animation(.easeInOut(duration: 0.2), value: camera.flashMode)
+
+                        Spacer()
+
+                        Button(action: {
+                            camera.setVideoQuality(camera.videoQuality == "4K" ? "1080p" : "4K")
+                        }) {
+                            Text(camera.videoQuality)
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundColor(.white)
+                                .padding(10)
+                                .background(.ultraThinMaterial)
+                                .clipShape(Circle())
+                        }
+                        .animation(.easeInOut(duration: 0.2), value: camera.videoQuality)
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.top, 24)
+
                     if let point = focusPoint {
                         RoundedRectangle(cornerRadius: 12, style: .continuous)
                             .stroke(Color.yellow, lineWidth: 2)
@@ -47,19 +78,6 @@ struct ContentView: View {
 
                 HStack(spacing: 24) {
                     Button(action: {
-                        let next = (camera.flashMode + 1) % (isVideoMode ? 2 : 3)
-                        camera.setFlashMode(next, video: isVideoMode)
-                    }) {
-                        Image(systemName: camera.flashMode == 0 ? "bolt.slash" : (camera.flashMode == 1 ? "bolt" : "bolt.badge.a"))
-                            .font(.system(size: 22))
-                            .foregroundColor(.white)
-                            .padding(10)
-                            .background(.ultraThinMaterial)
-                            .clipShape(Circle())
-                            .animation(.easeInOut(duration: 0.2), value: camera.flashMode)
-                    }
-
-                    Button(action: {
                         isVideoMode.toggle()
                         if isVideoMode && camera.flashMode == 2 {
                             camera.setFlashMode(0, video: true)
@@ -85,18 +103,6 @@ struct ContentView: View {
                             .clipShape(Circle())
                             .animation(.easeInOut(duration: 0.2), value: camera.zoomFactor)
                     }
-
-                    Button(action: {
-                        camera.setVideoQuality(camera.videoQuality == "4K" ? "1080p" : "4K")
-                    }) {
-                        Text(camera.videoQuality)
-                            .font(.system(size: 14, weight: .semibold))
-                            .foregroundColor(.white)
-                            .padding(10)
-                            .background(.ultraThinMaterial)
-                            .clipShape(Circle())
-                    }
-                    .animation(.easeInOut(duration: 0.2), value: camera.videoQuality)
 
                     Button(action: {
                         if isVideoMode {
