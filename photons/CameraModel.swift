@@ -223,7 +223,7 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
                 AVVideoHeightKey: evenHeight,
                 AVVideoCompressionPropertiesKey: [
                     AVVideoAverageBitRateKey: (self.videoQuality == "4K") ? 25_000_000 : 12_000_000,
-                    AVVideoExpectedSourceFrameRateKey: 30
+                    AVVideoExpectedSourceFrameRateKey: self.isTimeLapseMode ? 1 : 30
                 ]
             ]
             let input = AVAssetWriterInput(mediaType: .video, outputSettings: settings)
@@ -305,6 +305,10 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
             guard let self = self else { return }
             guard self.writer?.status == .writing else { return }
             guard let writerInput = self.writerInput else { return }
+            if self.isTimeLapseMode {
+                self.timeLapseFrameCounter += 1
+                if self.timeLapseFrameCounter % 30 != 0 { return }
+            }
             if !writerInput.isReadyForMoreMediaData {
                 self.droppedFrameCount += 1
                 print("Backpressure: droppedFrameCount=\(self.droppedFrameCount)")
