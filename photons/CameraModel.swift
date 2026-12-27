@@ -90,7 +90,7 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
             if videoConnection.isVideoOrientationSupported {
                 videoConnection.videoOrientation = .portrait
             }
-            videoConnection.preferredVideoStabilizationMode = stabilizationEnabled ? .cinematic : .off
+            videoConnection.preferredVideoStabilizationMode = stabilizationEnabled ? .standard : .off
         }
         configureVideoFormat(device: device)
         applyVideoQuality(videoQuality)
@@ -402,7 +402,7 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
     func setStabilization(_ enabled: Bool) {
         stabilizationEnabled = enabled
         if let videoConnection = videoOutput.connection(with: .video) {
-            videoConnection.preferredVideoStabilizationMode = enabled ? .cinematic : .off
+            videoConnection.preferredVideoStabilizationMode = enabled ? .standard : .off
         }
     }
 
