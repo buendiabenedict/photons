@@ -397,6 +397,9 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
 
     func setStabilization(_ enabled: Bool) {
         stabilizationEnabled = enabled
+        if enabled && videoQuality == "4K" {
+            setVideoQuality("1080p")
+        }
         if let videoConnection = videoOutput.connection(with: .video) {
             videoConnection.preferredVideoStabilizationMode = enabled ? .standard : .off
         }
