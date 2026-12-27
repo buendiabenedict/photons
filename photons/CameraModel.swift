@@ -56,8 +56,7 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
         session.beginConfiguration()
         session.sessionPreset = .inputPriority
 
-        guard let device = (AVCaptureDevice.default(.builtInDualCamera, for: .video, position: .back)
-            ?? AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back)) else { return }
+        guard let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back) else { return }
 
         do {
             let input = try AVCaptureDeviceInput(device: device)
