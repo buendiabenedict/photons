@@ -345,7 +345,7 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
         guard let device = (session.inputs.first as? AVCaptureDeviceInput)?.device else { return }
         do {
             try device.lockForConfiguration()
-            let clamped = min(max(factor, device.minAvailableVideoZoomFactor), device.maxAvailableVideoZoomFactor)
+            let clamped = (factor >= 1.5) ? 2.0 : 1.0
             device.videoZoomFactor = clamped
             device.unlockForConfiguration()
             DispatchQueue.main.async { self.zoomFactor = clamped }
