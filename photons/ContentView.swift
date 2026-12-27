@@ -87,6 +87,18 @@ struct ContentView: View {
                     }
 
                     Button(action: {
+                        camera.setVideoQuality(camera.videoQuality == "4K" ? "1080p" : "4K")
+                    }) {
+                        Text(camera.videoQuality)
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundColor(.white)
+                            .padding(10)
+                            .background(.ultraThinMaterial)
+                            .clipShape(Circle())
+                    }
+                    .animation(.easeInOut(duration: 0.2), value: camera.videoQuality)
+
+                    Button(action: {
                         if isVideoMode {
                             if camera.isRecording {
                                 camera.stopRecording()

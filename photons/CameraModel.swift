@@ -9,6 +9,7 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
     @Published var videoDuration: Double = 0
     @Published var capturedImage: UIImage?
     @Published var zoomFactor: CGFloat = 1.0
+    @Published var videoQuality: String = "4K"
 
     let session = AVCaptureSession()
     var output = AVCapturePhotoOutput()
@@ -88,6 +89,7 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
             }
         }
         configureVideoFormat(device: device)
+        applyVideoQuality(videoQuality)
 
         videoOutput.setSampleBufferDelegate(self, queue: videoQueue)
 
@@ -171,6 +173,7 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
         let url = tempDir.appendingPathComponent("video_\(UUID().uuidString).mov")
         videoURL = url
         isRecording = true
+        applyVideoQuality(videoQuality)
         sessionStarted = false
         videoDuration = 0
         recordingStartDate = Date()
@@ -210,7 +213,7 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
                 AVVideoWidthKey: evenWidth,
                 AVVideoHeightKey: evenHeight,
                 AVVideoCompressionPropertiesKey: [
-                    AVVideoAverageBitRateKey: 30_000_000,
+                    AVVideoAverageBitRateKey: (self.videoQuality == "4K") ? 25_000_000 : 12_000_000,
                     AVVideoExpectedSourceFrameRateKey: 30
                 ]
             ]
@@ -340,6 +343,44 @@ class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuf
             DispatchQueue.main.async { self.zoomFactor = clamped }
         } catch {
             print("Zoom error: \(error)")
+        }
+    }
+
+    func setVideoQuality(_ q: String) {
+        videoQuality = q
+        applyVideoQuality(q)
+    }
+
+    private func applyVideoQuality(_ q: String) {
+        guard let device = (session.inputs.first as? AVCaptureDeviceInput)?.device else { return }
+        let targetWidth = (q == "4K") ? 3840 : 1920
+        let candidates = device.formats.filter { format in
+            let dims = CMVideoFormatDescriptionGetDimensions(format.formatDescription)
+            let supports30 = format.videoSupportedFrameRateRanges.contains { $0.maxFrameRate >= 30 }
+            return Int(dims.width) >= targetWidth - 200 && supports30
+        }
+        let pool = candidates.isEmpty ? device.formats : candidates
+        let best = pool.max(by: { a, b in
+            let da = CMVideoFormatDescriptionGetDimensions(a.formatDescription)
+            let db = CMVideoFormatDescriptionGetDimensions(b.formatDescription)
+            let pa = da.width * da.height
+            let pb = db.width * db.height
+            if pa == pb {
+                let fa = a.videoSupportedFrameRateRanges.first?.maxFrameRate ?? 0
+                let fb = b.videoSupportedFrameRateRanges.first?.maxFrameRate ?? 0
+                return fa < fb
+            }
+            return pa < pb
+        })
+        guard let best = best else { return }
+        do {
+            try device.lockForConfiguration()
+            device.activeFormat = best
+            device.activeVideoMinFrameDuration = CMTime(value: 1, timescale: 30)
+            device.activeVideoMaxFrameDuration = CMTime(value: 1, timescale: 30)
+            device.unlockForConfiguration()
+        } catch {
+            print("Quality error: \(error)")
         }
     }
 
